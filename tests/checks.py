@@ -62,7 +62,7 @@ fig, axes = plt.subplots(1, 2, figsize=(10, 3.4), sharey=True)
 for ax, fixed, name in [(axes[0], before, "Before the fix"), (axes[1], after, "After the fix")]:
     ax.plot(app_rows.reindex(range(24), fill_value=0), color="#1f6fb5", label="App rows (always India time)")
     ax.plot(fixed.reindex(range(24), fill_value=0), color="#b87503", label="Old POS rows (stored in UTC)")
-    ax.set(title=name, xlabel="Hour of the day", xticks=range(0, 24, 4))
+    ax.set(title=name, xlabel="Hour of the day", xticks=range(0, 24, 4), ylim=(0, 11))
     ax.spines[["top", "right"]].set_visible(False)
 axes[0].set_ylabel("% of orders")
 axes[0].legend(frameon=False, fontsize=8, loc="upper left")

@@ -11,27 +11,30 @@
   --day: #798ae4;
   --day-text: #a0b0f4;
   --light-line: rgb(255 255 255 / 0.09);
-  --photo-height: 600px;
+  /* Picture is 2600 x 750. Width = height x 3.467. The x position keeps the rider under the title. */
+  --photo-height: 640px;
+  --photo-width: 2219px;
+  --photo-x: 50%;
 }
 
-/* Page: centred, never wider than 1280px. The photo sits behind the top and fades into the page. */
+/* Page: centred, never wider than 1280px. The night street sits behind the top and fades into the page. */
 [data-testid="stHeader"] { background: transparent; }
-[data-testid="stMain"] { position: relative; }      /* so the photo scrolls away with the page */
+[data-testid="stMain"] { position: relative; }      /* so the picture scrolls away with the page */
 [data-testid="stMain"]::before {
   content: ""; position: absolute; top: 0; left: 0; right: 0; height: var(--photo-height);
   background:
-    linear-gradient(to bottom, rgb(14 16 23 / 0.15) 55%, var(--paper) 100%),
-    linear-gradient(to right, rgb(14 16 23 / 0.72) 0%, rgb(14 16 23 / 0.35) 55%, rgb(14 16 23 / 0.1) 100%),
-    url("./app/static/night.jpg") 50% 50% / cover no-repeat var(--paper);
+    linear-gradient(to bottom, transparent 86%, var(--paper) 100%),
+    url("./app/static/night.webp") var(--photo-x) 100% / max(100%, var(--photo-width)) auto no-repeat var(--paper);
 }
 .block-container { position: relative; max-width: 1280px; padding-top: 1.75rem; padding-bottom: 3rem; }
 
 /* Top of the page: title on the left, glass panel on the right */
-.hero { min-height: calc(var(--photo-height) - 5.5rem); display: flex; flex-direction: column; }
+.hero { min-height: calc(var(--photo-height) - 3.25rem); display: flex; flex-direction: column; }
 .mast { display: flex; justify-content: space-between; gap: 1rem; font-size: 0.9375rem; color: var(--ink-2); }
 .mast strong { font-size: 1.125rem; font-weight: 600; color: var(--ink); }
-.hero-grid { flex: 1; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 3rem; align-items: center; }
-.head h1 { font-size: 3.25rem; font-weight: 500; letter-spacing: -0.022em; line-height: 1.04; margin: 0 0 1.25rem; padding: 0; color: var(--ink); max-width: 12ch; }
+.hero-grid { flex: 1; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 3rem; align-items: start; padding-top: 3rem; }
+.head { padding-top: 1rem; }
+.head h1 { font-size: 3rem; font-weight: 500; letter-spacing: -0.022em; line-height: 1.04; margin: 0 0 1.25rem; padding: 0; color: var(--ink); max-width: 12ch; }
 .head p { font-size: 1.125rem; line-height: 1.55; color: var(--ink-2); margin: 0; max-width: 34ch; }
 
 .glass {
@@ -76,15 +79,17 @@
 h3 { font-size: 1.0625rem !important; font-weight: 500 !important; letter-spacing: -0.01em !important; padding: 0 0 0.25rem !important; }
 
 /* Smaller screens */
+@media (max-width: 1279px) { :root { --photo-x: -480px; } }
 @media (max-width: 1100px) {
   .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .kpi dt { min-height: 0; }
   .head h1 { font-size: 2.5rem; }
 }
 @media (max-width: 800px) {
-  :root { --photo-height: 760px; }
+  :root { --photo-height: 540px; --photo-width: 1872px; --photo-x: -430px; }
   .hero { min-height: 0; }
-  .hero-grid { grid-template-columns: minmax(0, 1fr); gap: 2rem; padding: 3rem 0 1rem; }
+  .hero-grid { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 2rem 0 1rem; }
+  .head { height: calc(var(--photo-height) - 6rem); padding-top: 0; }      /* leaves room for the rider */
   .glass { justify-self: stretch; width: 100%; padding: 1.125rem; }
   .glass li { grid-template-columns: 34px minmax(0, 1fr) auto; }
   .glass .state { display: none; }

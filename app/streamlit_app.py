@@ -299,4 +299,4 @@ with st.expander("How these numbers are worked out"):
 - **Refunds** are not taken off the margin. They are taken off in the tables, under "GMV minus refunds".
 """)
 
-st.html("""<p class="credits">Photograph: Night Train by Tiraspolsky, Wikimedia Commons, CC0</p>""")
+st.html("<p class='credits'>Zippto Night Owl. Street picture drawn for this page. Data: Zippto Night Owl dataset, 16 weeks.</p>")
