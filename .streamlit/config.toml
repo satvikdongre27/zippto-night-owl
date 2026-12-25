@@ -2,11 +2,11 @@
 # the Hallmark design guide (github.com/Nutlope/hallmark, MIT licence).
 [theme]
 base = "dark"
-primaryColor = "#a0b0f4"
-backgroundColor = "#0e1017"
-secondaryBackgroundColor = "#151820"
-textColor = "#f4f1ed"
-borderColor = "#2a2e36"
+primaryColor = "#a9b6ff"
+backgroundColor = "#0a0c17"
+secondaryBackgroundColor = "#151930"
+textColor = "#f6f3ee"
+borderColor = "#3a4060"
 showWidgetBorder = true
 baseRadius = "10px"
 font = "'Wix Madefor Text':https://fonts.googleapis.com/css2?family=Wix+Madefor+Text:wght@400;500;600&display=swap, sans-serif"
