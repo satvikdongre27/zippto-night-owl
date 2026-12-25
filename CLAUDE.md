@@ -1,7 +1,7 @@
 # Zippto Night Owl: project rules for Claude Code
 
 Goal: decide whether Zippto's night delivery (00:00 to 04:00 IST) is worth keeping, and prove it with clean numbers.
-The cleaning, margin and 12 answers are already built and checked. Do not rewrite them. Build the remaining parts on top.
+The cleaning, margin, 12 answers and dashboard are built and checked. Do not rewrite them. How they were built: `docs/method.md`.
 Compare every number you produce with `docs/check_numbers.md` and `docs/answers.md`. If one differs, stop and tell me.
 
 ## Facts about this dataset
@@ -14,7 +14,8 @@ Compare every number you produce with `docs/check_numbers.md` and `docs/answers.
 - Promised time: 15 minutes at night, 10 in the day. Never compare the two on-time rates without saying this.
 
 ## How to work
-- Do one step at a time. Stop at the end of each step, show me the numbers, and wait.
+- Follow my stages in order. Stop only where I wrote STOP.
+- Keep code simple: short functions, plain names, a comment for the reason. I must be able to explain every line.
 - Never guess what a column means. Read the README or data dictionary in the dataset. If it is not there, ask me.
 - Never type a number by hand into the report, memo or dashboard. Every number comes from a saved query result.
 - Never edit files in `data/raw/`.
@@ -32,7 +33,11 @@ build.py                 cleans, builds margin, prints the 12 answers
 sql/                     01_clean.sql, 02_margin.sql, questions/q01 to q12
 notebooks/experiment.py  experiment statistics
 tests/recheck_pandas.py  separate recalculation of the 12 answers
-app/streamlit_app.py     TO BUILD
+app/metrics.py           all dashboard maths, shared with the tests
+app/streamlit_app.py     page layout only
+tests/checks.py          number checks (2 seconds)
+tests/check_page.py      opens the page and tries every filter (add: filters, or drill)
+docs/method.md           how cleaning and margin were built
 docs/answers.md          answer table with queries
 docs/check_numbers.md    correct numbers to check against
 docs/report.md, cfo_memo.md, ai_log.md   TO BUILD
@@ -45,28 +50,6 @@ docs/report.md, cfo_memo.md, ai_log.md   TO BUILD
 - Net GMV = GMV minus refunds.
 - AOV = GMV / orders.
 - Contribution margin = net revenue after discounts, minus rider, packaging and night store cost, including store-nights with no orders.
-
-## Cleaning order (the order matters)
-1. Load every column as text. Add a raw row number. Record the raw row count.
-2. Profile first: null counts, distinct values of every text column, min and max of every number and date. List every problem before fixing any.
-3. Fix city spellings, case and spaces with a mapping table. Show me every old to new pair.
-4. Convert every timestamp to IST. Find out how UTC rows are marked (a Z or +00:00 suffix, a timezone column, a source column). Count UTC rows on the RAW table, before removing anything (Q11). Add 5 h 30 min to UTC rows only. Convert the delivered and refund timestamps too, not just the placed time.
-5. Split refund rows (negative amounts) into their own table BEFORE removing duplicates. Here refund ids end in -R, so they never clash with the real order.
-6. Remove duplicate order rows, keeping one per order. Compare after step 4, since the same order may appear once in UTC and once in IST. If two rows share an order_id but differ in other columns, show me examples first. Remove duplicate refund rows separately.
-7. Remove test orders. Show me the rule used.
-8. Keep delivered orders only.
-9. Join refunds back to the ORIGINAL order. A refund takes the night or day label and the date of the order, not of the refund.
-
-After each step log: rows before, rows removed or changed, rows after, reason. This becomes the M1 table.
-For Q10, also log how many of the duplicates were test orders, refunds or undelivered, because the count changes if steps are reordered.
-
-## Margin build-up
-- After every join, check the order row count did not change.
-- Night store cost: build a table of every night-operating store x every night since launch, left join the orders, and keep nights with zero orders. Sum the FULL cost, then divide by night orders. Never average it over only the nights that had orders. Check store opening and closing dates.
-- Day orders carry no night store cost.
-- For hour bands inside the night, split each store-night cost evenly over the 4 hours. Band totals must add up to the night total.
-- Refunds: neither the brief's formula nor the cost sheet mentions them. Use the formula as written for the headline and show the version after refunds beside it.
-- Show it as a ladder: GMV, minus discounts, net revenue, minus rider, minus packaging, margin before store cost, minus night store cost, final margin.
 
 ## Experiment
 - Unit is the ASSIGNED USER. Users with zero night orders stay in with a value of 0. Dividing by only the users who ordered is wrong.
@@ -81,6 +64,7 @@ For Q10, also log how many of the duplicates were test orders, refunds or undeli
 - State what could make the result wrong.
 
 ## Checks that must pass
+Run before every commit: `python tests/checks.py`, `python tests/check_page.py filters`, `python tests/check_page.py drill`.
 - Raw rows minus all removals = clean rows.
 - One row per order_id in the clean table.
 - Night + day = total, for orders, GMV, refunds and margin.
@@ -91,6 +75,7 @@ For Q10, also log how many of the duplicates were test orders, refunds or undeli
 - Dashboard totals with no filter = answers.md.
 
 ## Dashboard
+- Colours: amber = night, blue = day, on every chart, the report included.
 - KPI row: orders, GMV, AOV, margin per order, repeat rate, on-time %.
 - Filters: city, hour band, week, experiment group. Drill-down: city to store to hour.
 - Repeat rate must be recalculated from customers for each filter. Never average percentages.
