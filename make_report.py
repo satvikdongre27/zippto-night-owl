@@ -30,7 +30,8 @@ from metrics import commas, rupees
 
 NIGHT, DAY, GREY = "#cc6f14", "#5b6fe0", "#6b7180"          # amber = night, blue = day (darker than on the dark dashboard)
 CITIES = ["Bengaluru", "Mumbai", "Gurugram", "Hyderabad"]
-LATE_FEE = 9                    # rupees per order from 2 am to 4 am. A choice in the decision, not a result.
+LATE_FEE = 9                    # late night handling fee, rupees per order from 2 am to 4 am. A choice in the decision, not a result.
+FEE_CITIES = ["Bengaluru", "Mumbai"]      # the decision charges it only here
 REPO = "https://github.com/satvikdongre27/zippto-night-owl/blob/main/docs"
 
 
@@ -328,6 +329,7 @@ def what_if_numbers(db):
                      f"{signed_rupees(per_order - 1.96 * error)} to {signed_rupees(per_order + 1.96 * error)}",
                      f"{'-' if per_order < 0 else '+'}₹{commas(abs(per_order * orders))}"])
     plan = pd.DataFrame(plan).T
+    plan["needed"] = plan.nightly_cost / plan.earned                  # orders a store needs each night to cover its cost
     best = plan.margin.idxmax()
     return {"what_if_table": table(["City", "Orders per store per night", "Margin per night order", "95% range", "Total over 8 weeks"], rows),
             "what_if_best_city": best, "what_if_best_margin": rupees(plan.margin[best])}, plan
@@ -381,7 +383,7 @@ def late_fee_numbers(db, plan):
     rows = [[city, commas(row.fee_total / LATE_FEE), f"₹{commas(row.fee_total)}", signed_rupees(row.margin),
              signed_rupees(row.margin + row.fee_per_order), f"{row.needed_with_fee:.1f}"] for city, row in plan.loc[CITIES].iterrows()]
     return {
-        "late_fee": f"₹{LATE_FEE}", "late_fee_kept_total": about(plan.fee_total[["Bengaluru", "Mumbai"]].sum()),
+        "late_fee": f"₹{LATE_FEE}", "late_fee_kept_total": about(plan.fee_total[FEE_CITIES].sum()),
         "late_fee_limit": f"{100 * LATE_FEE / (late_order_earns + LATE_FEE):.0f}%",
         "mumbai_with_fee": rupees(plan.margin["Mumbai"] + plan.fee_per_order["Mumbai"]),
         "late_fee_table": table(["City", "Orders from 2 am to 4 am", "Fee collected", "Margin per night order without the fee",
@@ -393,9 +395,10 @@ def decision_numbers(plan, weeks_measured, trial_weeks=2):
     """What the chosen decision needs and costs. `plan` is each city without free delivery for everyone."""
     weak, kept = plan.loc[["Gurugram", "Hyderabad"]], plan.loc[["Bengaluru", "Mumbai"]]
     trial_cost = -weak.total.sum() * trial_weeks / weeks_measured
-    growth = 100 * (weak.needed_with_fee / weak.per_store - 1)
-    pass_mark = np.ceil(plan.needed_with_fee).astype(int)
-    assert (weak.best_night < weak.needed_with_fee).all(), "The memo says no store ever reached its pass mark. That is no longer true."
+    growth = 100 * (weak.needed / weak.per_store - 1)
+    needed = plan.needed_with_fee.where(plan.index.isin(FEE_CITIES), plan.needed)          # the fee only helps where it is charged
+    pass_mark = np.ceil(needed).astype(int)
+    assert (weak.best_night < weak.needed).all(), "The memo says no store ever reached its pass mark. That is no longer true."
     return {
         "trial_weeks": trial_weeks, "trial_cost": about(trial_cost), "kept_total": about(kept.total.sum()),
         "first_8_weeks_loss": about(trial_cost - kept.total.sum()),

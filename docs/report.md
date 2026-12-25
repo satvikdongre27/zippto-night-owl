@@ -257,9 +257,9 @@ No. Their day orders stayed about the same after night delivery started. This co
 | Ordered at night at least once | 3.45 | 3.44 |
 | Never ordered at night | 3.40 | 3.44 |
 
-### Would a ₹9 fee from 2 am to 4 am help?
+### Would a ₹9 late night handling fee help?
 
-A little, if customers accept it. The table covers 8 weeks. It assumes free delivery has ended and nobody stops ordering.
+A little, if customers accept it. It would apply to orders placed from 2 am to 4 am. The table covers 8 weeks. It assumes free delivery has ended and nobody stops ordering.
 
 | City | Orders from 2 am to 4 am | Fee collected | Margin per night order without the fee | With the fee | Orders needed with the fee |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -267,6 +267,8 @@ A little, if customers accept it. The table covers 8 weeks. It assumes free deli
 | Mumbai | 2,266 | ₹20,393 | −₹0.74 | +₹1.74 | 35.7 |
 | Gurugram | 1,425 | ₹12,824 | −₹47.92 | −₹45.21 | 36.1 |
 | Hyderabad | 1,403 | ₹12,629 | −₹43.85 | −₹41.22 | 34.9 |
+
+It helps most where night delivery is already close to paying for itself. The decision is to charge it only in Bengaluru and Mumbai. Gurugram and Hyderabad would still lose money on every night order, and their trial needs more orders, not a higher price.
 
 **Zippto has never tested this fee.** A customer who stops ordering costs more than the fee brings in. If more than about 13% of orders between 2 am and 4 am disappear, the fee loses money.
 

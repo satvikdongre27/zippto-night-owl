@@ -174,11 +174,13 @@ No. Their day orders stayed about the same after night delivery started. This co
 
 {day_orders_table}
 
-### Would a {late_fee} fee from 2 am to 4 am help?
+### Would a {late_fee} late night handling fee help?
 
-A little, if customers accept it. The table covers {weeks_live} weeks. It assumes free delivery has ended and nobody stops ordering.
+A little, if customers accept it. It would apply to orders placed from 2 am to 4 am. The table covers {weeks_live} weeks. It assumes free delivery has ended and nobody stops ordering.
 
 {late_fee_table}
+
+It helps most where night delivery is already close to paying for itself. The decision is to charge it only in Bengaluru and Mumbai. Gurugram and Hyderabad would still lose money on every night order, and their trial needs more orders, not a higher price.
 
 **Zippto has never tested this fee.** A customer who stops ordering costs more than the fee brings in. If more than about {late_fee_limit} of orders between 2 am and 4 am disappear, the fee loses money.
 

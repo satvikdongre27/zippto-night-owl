@@ -4,7 +4,7 @@
 
 - **Starter code.** AI wrote the starter code: the cleaning and margin SQL, the 12 queries, the pandas recheck and the experiment script.
 - **Dashboard, forecast and report.** AI also wrote the dashboard, the forecast, the report builder, the checks, and the first draft of the report and the memo.
-- **The decision.** AI suggested ending free delivery, stopping nights in Gurugram and Hyderabad, keeping Bengaluru, and a trial for Mumbai. The final decision is different. It adds a ₹9 late night fee, a trial for Gurugram and Hyderabad, and a smaller free delivery offer. AI then tested those changes on the data and listed their risks in the memo.
+- **The decision.** AI suggested ending free delivery, stopping nights in Gurugram and Hyderabad, keeping Bengaluru, and a trial for Mumbai. The final decision is different. It adds a ₹9 late night handling fee in two cities, a trial for Gurugram and Hyderabad, and a smaller free delivery offer. AI then tested those changes on the data and listed their risks in the memo.
 
 ## How it was checked
 
