@@ -8,6 +8,7 @@ import re
 import sys
 from pathlib import Path
 import duckdb
+from pypdf import PdfReader
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -144,8 +145,11 @@ evidence = memo.split("## Evidence")[1].split("## Risks")[0]
 check("Memo has exactly 3 pieces of evidence", len(re.findall(r"^\d\. ", evidence, re.M)) == 3)
 pages = len(re.findall(rb"/Type\s*/Page\b", (docs / "cfo_memo.pdf").read_bytes()))
 check("Memo PDF is one page", pages == 1, f"{pages} page")
+count = lambda name: len(PdfReader(docs / name).pages)
+check("One PDF holds the memo and the full report", count("memo_and_report.pdf") == count("cfo_memo.pdf") + count("report.pdf"),
+      f"{count('memo_and_report.pdf')} pages")
 check("PDF links are web addresses, not folders on one computer",
-      not any(b"file:///" in (docs / name).read_bytes() for name in ["report.pdf", "cfo_memo.pdf"]))
+      not any(b"file:///" in (docs / name).read_bytes() for name in ["report.pdf", "cfo_memo.pdf", "memo_and_report.pdf"]))
 night_row = re.sub("₹", "", numbers["band_table"].splitlines()[2])
 check("Night margins by city match Q6 and Q7", all(f"{value:.2f}" in night_row for value in [*worst, night.margin_per_order]), night_row)
 

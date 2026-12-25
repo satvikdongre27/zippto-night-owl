@@ -11,6 +11,7 @@ import metrics as m
 COLOURS = {"Night": "#dd8330", "Day": "#7c8ef2"}      # amber = night, blue = day, on every chart
 INK, TEXT, LINE = "#f4f3f0", "#d3d5db", "rgba(255, 255, 255, 0.1)"
 CLEAR = "rgba(0, 0, 0, 0)"                            # see-through, so the photo shows behind the charts
+REPO = "https://github.com/satvikdongre27/zippto-night-owl"
 
 st.set_page_config(page_title="Zippto Night Owl", layout="wide")
 st.html(Path(__file__).parent / "style.css")
@@ -30,11 +31,12 @@ def day_label(date):
 
 
 def hour_label(hour):
-    return f"{hour % 12 or 12} {'am' if hour < 12 else 'pm'}"      # 0 becomes 12 am
+    """0 becomes 12 am. The special space \u00a0 keeps the number and am or pm on one line."""
+    return f"{hour % 12 or 12}\u00a0{'am' if hour < 12 else 'pm'}"
 
 
-def show(fig, height=300):
-    """Give every chart the same clear look, then draw it."""
+def show(fig, alt, height=300):
+    """Give every chart the same clear look, then draw it. Screen readers read out the alt sentence."""
     fig.update_layout(
         height=height, margin=dict(l=4, r=4, t=8, b=4), bargap=0.3, barcornerradius=4,
         paper_bgcolor=CLEAR, plot_bgcolor=CLEAR,
@@ -44,7 +46,7 @@ def show(fig, height=300):
     fig.update_xaxes(gridcolor=LINE, zerolinecolor=TEXT, automargin=True, title=None,
                      ticks="outside", ticklen=6, tickcolor=CLEAR)      # a small gap above the labels
     fig.update_yaxes(gridcolor=LINE, zerolinecolor=TEXT, automargin=True, title=None)
-    st.plotly_chart(fig, theme=None, config={"displayModeBar": False})
+    st.plotly_chart(fig, theme=None, config={"displayModeBar": False}, alt=alt)
 
 
 def finding(sentence):
@@ -60,13 +62,13 @@ def best_and_worst(table, say):
     return f"Night does best {say(night.idxmax()[0])} and worst {say(night.idxmin()[0])}."
 
 
-def margin_bars(table, name):
+def margin_bars(table, name, order, alt):
     """Night and day margin per order, one pair of bars for each city or store. Every bar carries its number."""
     t = table.reset_index()
     t["label"] = t.margin_per_order.map(m.rupees)
     fig = px.bar(t, y=name, x="margin_per_order", color="time", text="label", barmode="group",
                  color_discrete_map=COLOURS, hover_data={"label": False, "orders": ":,.0f"},
-                 category_orders={name: sorted(t[name].unique()), "time": ["Day", "Night"]},
+                 category_orders={name: order, "time": ["Day", "Night"]},
                  labels={"margin_per_order": MARGIN, name: "", "time": "", "orders": "Orders"})
     fig.update_traces(textposition="outside", textfont_color=INK, cliponaxis=False)
     low, high = min(0, t.margin_per_order.min()), max(0, t.margin_per_order.max())
@@ -74,10 +76,10 @@ def margin_bars(table, name):
     fig.update_xaxes(range=[low - space if low < 0 else 0, high + space], showgrid=False, showticklabels=False)
     fig.update_yaxes(showgrid=False, dtick=1)         # write every name
     fig.update_layout(legend_traceorder="reversed")
-    show(fig, height=76 + 56 * t[name].nunique())
+    show(fig, alt, height=76 + 56 * t[name].nunique())
 
 
-def hour_bars(table, name, height=300):
+def hour_bars(table, name, alt, height=300):
     """Margin per order for each hour. Night hours and every sixth hour carry a number, in whole rupees."""
     t = table.reset_index()
     t["hour"] = t.order_hour.map(hour_label)
@@ -93,7 +95,7 @@ def hour_bars(table, name, height=300):
     fig.update_xaxes(showgrid=False, dtick=6, tickangle=0)            # write every sixth hour
     fig.update_yaxes(range=[low - space, high + space], showgrid=False, showticklabels=False)
     with st.container(key=f"wide_{name}"):            # on phones style.css makes this wide enough to read, and you swipe
-        show(fig, height)
+        show(fig, alt, height)
     st.html("<p class='swipe'>Swipe the chart to see every hour.</p>")
     st.caption("Numbers on the bars are rupees.")
 
@@ -113,6 +115,7 @@ margin = m.summarise(launch_orders, cost, ["time"]).margin_per_order
 night_city = m.summarise(night_orders, cost, ["city"]).sort_values("margin_per_order", ascending=False)
 night_hour = m.summarise(night_orders, cost, ["order_hour"]).margin_per_order
 worst = night_hour.idxmin()
+city_order = list(night_city.index)                   # best to worst at night, the same order everywhere
 
 
 def verdict(time, value):
@@ -128,7 +131,9 @@ for name, row in night_city.iterrows():
 
 st.html(f"""
 <section class="hero">
-  <div class="mast"><strong>Zippto Night Owl</strong><span>{launch} to {day_label(last_day)} {last_day.year}</span></div>
+  <div class="mast"><strong>Zippto Night Owl</strong><span>{launch} to {day_label(last_day)} {last_day.year}</span>
+    <nav aria-label="Project files"><a href="{REPO}/blob/main/docs/cfo_memo.pdf" target="_blank">CFO memo</a>
+    <a href="{REPO}/blob/main/docs/report.pdf" target="_blank">Report</a><a href="{REPO}" target="_blank">Code</a></nav></div>
   <div class="hero-grid">
     <div>
       <h1>{verdict("Night", margin.Night)}</h1>
@@ -150,12 +155,22 @@ ALL_WEEKS = f"All {len(week_name)} weeks"
 week_choices = {SINCE_LAUNCH: night_weeks, ALL_WEEKS: list(week_name)}
 week_choices.update({name: [w] for w, name in week_name.items()})
 group_choices = {"Both groups": None, "Free delivery": "free_delivery", "Control (pays the fee)": "control"}
+NO_FILTER = {"city": "All cities", "band": "All hours", "week": SINCE_LAUNCH, "group": "Both groups"}
+
+
+def clear_filters():
+    st.session_state.update(NO_FILTER)
+
 
 f1, f2, f3, f4 = st.columns(4)
 city = f1.selectbox("City", ["All cities"] + sorted(orders.city.unique()), key="city")
 band = f2.selectbox("Hour band", ["All hours"] + m.BANDS, key="band")
 week = f3.selectbox("Week", list(week_choices), key="week")
-group = f4.selectbox("Experiment group", list(group_choices), key="group")
+group = f4.selectbox("Experiment group", list(group_choices), key="group",
+                     help="Users were split into two groups by chance. One got free night delivery. The other, "
+                          "called control, paid the normal fee.")
+if [city, band, week, group] != list(NO_FILTER.values()):
+    st.button("Clear filters", on_click=clear_filters)
 
 city = None if city == "All cities" else city
 band = None if band == "All hours" else band
@@ -208,13 +223,15 @@ left, right = st.columns(2)
 with left.container(key="panel_city", height="stretch"):
     st.subheader(f"{MARGIN}, by city", anchor=False)
     by_city = m.summarise(chosen, chosen_cost, ["city", "time"])
-    finding(best_and_worst(by_city, lambda name: f"in {name}"))
-    margin_bars(by_city, "city")
+    sentence = best_and_worst(by_city, lambda name: f"in {name}")
+    finding(sentence)
+    margin_bars(by_city, "city", city_order, f"Bar chart: {MARGIN}, by city. {sentence}")
 with right.container(key="panel_hour", height="stretch"):
     st.subheader(f"{MARGIN}, by hour", anchor=False)
     by_hour = m.summarise(chosen, chosen_cost, ["order_hour", "time"])
-    finding(best_and_worst(by_hour, lambda hour: f"at {hour_label(hour)}"))
-    hour_bars(by_hour, "all")
+    sentence = best_and_worst(by_hour, lambda hour: f"at {hour_label(hour)}")
+    finding(sentence)
+    hour_bars(by_hour, "all", f"Bar chart: {MARGIN}, by hour. {sentence}")
 
 left, right = st.columns(2)
 with left.container(key="panel_week", height="stretch"):
@@ -236,7 +253,7 @@ with left.container(key="panel_week", height="stretch"):
     fig.update_layout(legend_traceorder="reversed")
     fig.update_xaxes(showgrid=False, dtick=4, tickangle=0)            # write every fourth week
     fig.update_yaxes(nticks=5)
-    show(fig)
+    show(fig, "Bar chart: night and day orders in each week.")
     st.caption(f"Night delivery started on {launch}. Weeks outside your filter are faded.")
 with right.container(key="panel_lift", height="stretch"):
     st.subheader("Extra night orders from free delivery", anchor=False)
@@ -256,7 +273,7 @@ with right.container(key="panel_lift", height="stretch"):
     fig.add_scatter(y=lift.low, fill="tonexty", fillcolor="rgba(221, 131, 48, 0.22)", **edge)
     fig.update_xaxes(showgrid=False, dtick=2, tickangle=0)            # write every second week
     fig.update_yaxes(ticksuffix="%", nticks=5)
-    show(fig)
+    show(fig, f"Line chart: extra night orders from free delivery, by week. {first} in the first week, {last} in the last week.")
     st.caption("The soft band is the 95% range. Where it touches 0%, the effect is not certain. "
                "Only the city filter changes this chart.")
 
@@ -265,7 +282,7 @@ with right.container(key="panel_lift", height="stretch"):
 with st.container(key="panel_drill"):
     st.subheader("Drill down: city, then store, then hour", anchor=False)
     pick_city, pick_store = st.columns([2, 3])
-    cities = sorted(chosen.city.unique())
+    cities = [c for c in city_order if c in chosen.city.unique()]
     drill_city = pick_city.segmented_control("Pick a city", cities, default=cities[0],
                                              required=True, wrap=True, key="drill_city")
     in_city, in_city_cost = m.pick(chosen, drill_city), m.pick(chosen_cost, drill_city)
@@ -279,11 +296,13 @@ with st.container(key="panel_drill"):
     left, right = st.columns(2, gap="large")
     with left:
         st.markdown(f"**{drill_city}, by store**")
-        margin_bars(m.summarise(in_city, in_city_cost, ["store_id", "time"]), "store_id")
+        margin_bars(m.summarise(in_city, in_city_cost, ["store_id", "time"]), "store_id", stores,
+                    f"Bar chart: {MARGIN}, by store in {drill_city}.")
         st.caption("Stores with only a blue bar had no night orders.")
     with right:
         st.markdown(f"**{store}, by hour**")
-        hour_bars(m.summarise(in_store, in_store_cost, ["order_hour", "time"]), "store", height=76 + 56 * len(stores))
+        hour_bars(m.summarise(in_store, in_store_cost, ["order_hour", "time"]), "store",
+                  f"Bar chart: {MARGIN}, by hour in store {store}.", height=76 + 56 * len(stores))
 
 
 # ---------- 7. The same numbers as tables ----------
@@ -321,5 +340,5 @@ with st.expander("How these numbers are worked out"):
 - **Refunds** are not taken off the margin. They are taken off in the tables, under "GMV minus refunds".
 """)
 
-st.html("""<p class="credits">Photograph: <a href="https://commons.wikimedia.org/wiki/File:Night_Train.jpg">Night Train</a>
+st.html("""<p class="credits">Photograph: <a href="https://commons.wikimedia.org/wiki/File:Night_Train.jpg" target="_blank">Night Train</a>
 by Tiraspolsky, CC0. Turned round and darkened.</p>""")

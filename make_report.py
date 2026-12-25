@@ -20,6 +20,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import statsmodels.formula.api as smf
+from pypdf import PdfWriter
 from scipy import stats
 
 ROOT = Path(__file__).parent
@@ -526,6 +527,14 @@ def make_pdf(source, style="report.css"):
     page.unlink()
 
 
+def join_pdfs(target, **parts):
+    """One PDF with the memo first and the report after it, for people who can open only one link."""
+    writer = PdfWriter()
+    for title, name in parts.items():
+        writer.append(DOCS / f"{name}.pdf", outline_item=title.replace("_", " "))
+    writer.write(DOCS / target)
+
+
 def all_numbers():
     db = duckdb.connect(str(ROOT / "zippto.duckdb"), read_only=True)
     margin, city, hour = margin_numbers(db)
@@ -549,3 +558,5 @@ if __name__ == "__main__":
         (DOCS / f"{name}.md").write_text(fill(DOCS / template, numbers))
         make_pdf(DOCS / f"{name}.md")
         print(f"Made docs/{name}.md and docs/{name}.pdf")
+    join_pdfs("memo_and_report.pdf", CFO_memo="cfo_memo", Full_report="report")
+    print("Made docs/memo_and_report.pdf")

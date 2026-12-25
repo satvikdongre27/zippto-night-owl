@@ -79,8 +79,9 @@ for key in ["city", "band", "week", "group"] if part != "drill" else []:
         for _, row in m.summarise(rows, costs, ["time"]).iterrows():
             good = good and all(x in page_text() for x in top_row(row))
         good = good and not page.exception
-    page.selectbox(key=key).set_value(default).run()
-    check(f"Filter '{key}' shows the right numbers", good, f"{len(options)} options tried")
+    page.button[0].click().run()                        # Clear filters
+    good = good and page.selectbox(key=key).value == default and len(page.button) == 0
+    check(f"Filter '{key}' shows the right numbers, and clears", good, f"{len(options)} options tried")
 
 good, shops_opened = True, 0
 for name in sorted(orders.city.unique()) if part != "filters" else []:
