@@ -9,7 +9,7 @@ import streamlit as st
 import metrics as m
 
 COLOURS = {"Night": "#dd8330", "Day": "#7c8ef2"}      # amber = night, blue = day, on every chart
-INK, TEXT, LINE = "#f6f3ee", "#c9cede", "rgba(255, 255, 255, 0.1)"
+INK, TEXT, LINE = "#f4f3f0", "#d3d5db", "rgba(255, 255, 255, 0.1)"
 CLEAR = "rgba(0, 0, 0, 0)"                            # see-through, so the photo shows behind the charts
 
 st.set_page_config(page_title="Zippto Night Owl", layout="wide")
@@ -38,9 +38,9 @@ def show(fig, height=300):
     fig.update_layout(
         height=height, margin=dict(l=4, r=4, t=8, b=4), bargap=0.3, barcornerradius=4,
         paper_bgcolor=CLEAR, plot_bgcolor=CLEAR,
-        font=dict(family="Wix Madefor Text, sans-serif", size=14, color=TEXT),
+        font=dict(family="Wix Madefor Text, sans-serif", size=15, color=TEXT),
         legend=dict(orientation="h", y=1.04, yanchor="bottom", x=0, title=None),
-        hoverlabel=dict(bgcolor="#0b0d18", bordercolor=LINE, font=dict(color=INK, size=14)))
+        hoverlabel=dict(bgcolor="#14161a", bordercolor=LINE, font=dict(color=INK, size=14)))
     fig.update_xaxes(gridcolor=LINE, zerolinecolor=TEXT, automargin=True, title=None,
                      ticks="outside", ticklen=6, tickcolor=CLEAR)      # a small gap above the labels
     fig.update_yaxes(gridcolor=LINE, zerolinecolor=TEXT, automargin=True, title=None)
@@ -70,14 +70,14 @@ def margin_bars(table, name):
                  labels={"margin_per_order": MARGIN, name: "", "time": "", "orders": "Orders"})
     fig.update_traces(textposition="outside", textfont_color=INK, cliponaxis=False)
     low, high = min(0, t.margin_per_order.min()), max(0, t.margin_per_order.max())
-    space = 0.42 * (high - low)                       # room for the labels, on the left only if a bar goes left
+    space = 0.55 * (high - low)                       # room for the labels, on the left only if a bar goes left
     fig.update_xaxes(range=[low - space if low < 0 else 0, high + space], showgrid=False, showticklabels=False)
     fig.update_yaxes(showgrid=False, dtick=1)         # write every name
     fig.update_layout(legend_traceorder="reversed")
     show(fig, height=76 + 56 * t[name].nunique())
 
 
-def hour_bars(table, height=300):
+def hour_bars(table, name, height=300):
     """Margin per order for each hour. Night hours and every sixth hour carry a number, in whole rupees."""
     t = table.reset_index()
     t["hour"] = t.order_hour.map(hour_label)
@@ -86,12 +86,16 @@ def hour_bars(table, height=300):
                  color_discrete_map=COLOURS, hover_data={"label": False, "orders": ":,.0f"},
                  category_orders={"hour": [hour_label(h) for h in range(24)], "time": ["Night", "Day"]},
                  labels={"margin_per_order": MARGIN, "hour": "Hour", "time": "", "orders": "Orders"})
-    fig.update_traces(textposition="outside", textfont_color=INK, cliponaxis=False, constraintext="none")
+    fig.update_traces(textposition="outside", textfont=dict(color=INK, size=14), cliponaxis=False,
+                      constraintext="none")
     low, high = min(0, t.margin_per_order.min()), max(0, t.margin_per_order.max())
     space = 0.12 * (high - low)                       # room for the labels at both ends
     fig.update_xaxes(showgrid=False, dtick=6, tickangle=0)            # write every sixth hour
     fig.update_yaxes(range=[low - space, high + space], showgrid=False, showticklabels=False)
-    show(fig, height)
+    with st.container(key=f"wide_{name}"):            # on phones style.css makes this wide enough to read, and you swipe
+        show(fig, height)
+    st.html("<p class='swipe'>Swipe the chart to see every hour.</p>")
+    st.caption("Numbers on the bars are rupees.")
 
 
 week_start = pd.to_datetime(orders.order_date).groupby(orders.week).min()
@@ -125,7 +129,7 @@ st.html(f"""
   <div class="mast"><strong>Zippto Night Owl</strong><span>{launch} to {day_label(last_day)} {last_day.year}</span></div>
   <h1>{verdict("Night", margin.Night)}</h1>
   <p>{verdict("Day", margin.Day)} Both are after rider, packaging and night store cost.</p>
-  <div class="glass">
+  <div class="strip">
     <h2>What one night order makes or loses</h2>
     <ul>{cells}</ul>
   </div>
@@ -198,16 +202,11 @@ with left.container(key="panel_city", height="stretch"):
     by_city = m.summarise(chosen, chosen_cost, ["city", "time"])
     finding(best_and_worst(by_city, lambda name: f"in {name}"))
     margin_bars(by_city, "city")
-    if not group:
-        st.caption(f"Night store cost is ₹{m.commas(cost_per_night)} per store per night, "
-                   "counted even on a night with no orders.")
 with right.container(key="panel_hour", height="stretch"):
     st.subheader(f"{MARGIN}, by hour", anchor=False)
     by_hour = m.summarise(chosen, chosen_cost, ["order_hour", "time"])
     finding(best_and_worst(by_hour, lambda hour: f"at {hour_label(hour)}"))
-    hour_bars(by_hour)
-    st.caption("Numbers on the bars are rupees." + ("" if group else
-               " Each store's night cost is split evenly over the 4 night hours. The even split is our choice."))
+    hour_bars(by_hour, "all")
 
 left, right = st.columns(2)
 with left.container(key="panel_week", height="stretch"):
@@ -230,8 +229,7 @@ with left.container(key="panel_week", height="stretch"):
     fig.update_xaxes(showgrid=False, dtick=4, tickangle=0)            # write every fourth week
     fig.update_yaxes(nticks=5)
     show(fig)
-    st.caption(f"Each bar is one week, named by its first day. Night delivery started on {launch}. "
-               "Weeks outside your filter are faded.")
+    st.caption(f"Night delivery started on {launch}. Weeks outside your filter are faded.")
 with right.container(key="panel_lift", height="stretch"):
     st.subheader("Extra night orders from free delivery", anchor=False)
     lift = m.weekly_lift(orders, users, city).reset_index()
@@ -251,8 +249,8 @@ with right.container(key="panel_lift", height="stretch"):
     fig.update_xaxes(showgrid=False, dtick=2, tickangle=0)            # write every second week
     fig.update_yaxes(ticksuffix="%", nticks=5)
     show(fig)
-    st.caption("Free-delivery users compared with control users. The soft band is the 95% range. "
-               "Where it touches 0%, the effect is not certain. Only the city filter changes this chart.")
+    st.caption("The soft band is the 95% range. Where it touches 0%, the effect is not certain. "
+               "Only the city filter changes this chart.")
 
 
 # ---------- 6. Drill-down: city, then store, then hour ----------
@@ -277,8 +275,7 @@ with st.container(key="panel_drill"):
         st.caption("Stores with only a blue bar had no night orders.")
     with right:
         st.markdown(f"**{store}, by hour**")
-        hour_bars(m.summarise(in_store, in_store_cost, ["order_hour", "time"]), height=76 + 56 * len(stores))
-        st.caption("Numbers on the bars are rupees.")
+        hour_bars(m.summarise(in_store, in_store_cost, ["order_hour", "time"]), "store", height=76 + 56 * len(stores))
 
 
 # ---------- 7. The same numbers as tables ----------
@@ -310,10 +307,11 @@ with st.expander("How these numbers are worked out"):
 - **Night** is 12 am to 4 am, India time. Everything else is day. Night delivery started on {launch}.
 - **Orders** are delivered orders only, after removing duplicates and test orders.
 - **Margin per order** is our share of the goods value after discounts, plus the delivery fee, minus rider cost, packaging and night store cost.
-- **Night store cost** is ₹{m.commas(cost_per_night)} per store per night, even on a night with no orders. It is left out when you pick one experiment group, because both groups share the same stores.
+- **Night store cost** is ₹{m.commas(cost_per_night)} per store per night, even on a night with no orders. We split it evenly over the 4 night hours, which is our own choice. It is left out when you pick one experiment group, because both groups share the same stores.
 - **Repeat rate** is the share of customers who ordered 2 or more times inside your filters, so a single week always looks lower.
+- **Extra night orders from free delivery** compares free-delivery users with control users, counting every user in each group.
 - **Refunds** are not taken off the margin. They are taken off in the tables, under "GMV minus refunds".
 """)
 
-st.html("""<p class="credits">Photograph: <a href="https://www.flickr.com/photos/aesop168/12117386223">Untitled (42)</a>
-by Graeae Eye, <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>. Colours changed and sky extended.</p>""")
+st.html("""<p class="credits">Photograph: <a href="https://commons.wikimedia.org/wiki/File:Night_Train.jpg">Night Train</a>
+by Tiraspolsky, CC0. Turned round and darkened.</p>""")
