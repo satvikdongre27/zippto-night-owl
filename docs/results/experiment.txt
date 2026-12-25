@@ -1,0 +1,24 @@
+RANDOMISATION
+  group sizes 21098 20902 p = 0.339
+  city mix p = 0.492
+orders before launch             free    3.4076  control    3.4141  diff -0.0065 [-0.0648, +0.0517]  lift -0.2% [-1.9, +1.5]  p=0.83
+
+EFFECT SINCE LAUNCH
+night orders per user (primary)  free    0.7467  control    0.6501  diff +0.0966 [+0.0670, +0.1262]  lift +14.9% [+10.0, +19.7]  p=1.6e-10
+conversion                       free    0.2153  control    0.2118  diff +0.0035 [-0.0043, +0.0114]  lift +1.7% [-2.1, +5.4]  p=0.38
+orders per night customer        free    3.4685  control    3.0703  diff +0.3982 [+0.3291, +0.4674]  lift +13.0% [+10.6, +15.4]  p=1.4e-29
+night margin per user, pre-store free   27.8211  control   40.2984  diff -12.4774 [-14.1554, -10.7993]  lift -31.0% [-34.4, -27.6]  p=4.1e-48
+day orders per user              free    3.4539  control    3.4213  diff +0.0326 [-0.0260, +0.0912]  lift +1.0% [-0.8, +2.7]  p=0.28
+day+night margin per user        free  364.3706  control  371.8357  diff -7.4650 [-13.7720, -1.1580]  lift -2.0% [-3.7, -0.3]  p=0.02
+night AOV                        free 475.54  control 474.54  diff +0.99 [-4.21, +6.19]
+
+NOVELTY: night orders per user by week since launch
+week 1                           free    0.1084  control    0.0794  diff +0.0290 [+0.0222, +0.0358]  lift +36.6% [+26.6, +46.5]  p=5.4e-17
+week 2                           free    0.1003  control    0.0789  diff +0.0214 [+0.0149, +0.0280]  lift +27.2% [+17.9, +36.5]  p=1.3e-10
+week 3                           free    0.0954  control    0.0851  diff +0.0103 [+0.0037, +0.0169]  lift +12.0% [+3.8, +20.2]  p=0.0023
+week 4                           free    0.0904  control    0.0790  diff +0.0114 [+0.0051, +0.0177]  lift +14.4% [+5.9, +22.9]  p=0.00038
+week 5                           free    0.0883  control    0.0801  diff +0.0082 [+0.0019, +0.0145]  lift +10.2% [+1.9, +18.5]  p=0.011
+week 6                           free    0.0917  control    0.0815  diff +0.0102 [+0.0038, +0.0166]  lift +12.5% [+4.2, +20.8]  p=0.0017
+week 7                           free    0.0880  control    0.0819  diff +0.0061 [-0.0003, +0.0125]  lift +7.5% [-0.7, +15.6]  p=0.062
+week 8                           free    0.0842  control    0.0843  diff -0.0000 [-0.0063, +0.0063]  lift -0.0% [-7.5, +7.4]  p=0.99
+  lift shrinks each week by 3.6%, p = 6e-13

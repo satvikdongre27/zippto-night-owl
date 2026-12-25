@@ -1,0 +1,25 @@
+/* Look of the PDF report. Light, so it prints well. */
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap");
+@page { size: A4; margin: 17mm 16mm 18mm; @bottom-right { content: counter(page); font: 9pt Inter, Arial, sans-serif; color: #6b7180; } }
+* { box-sizing: border-box; }
+body { font: 10pt/1.55 Inter, Arial, sans-serif; color: #1d2230; margin: 0; }
+h1 { font-size: 23pt; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; margin: 0 0 4mm; }
+h2 { font-size: 15pt; font-weight: 600; letter-spacing: -0.01em; margin: 9mm 0 2.5mm; padding-top: 3mm; border-top: 1.5pt solid #cc6f14; break-after: avoid; }
+h2:nth-of-type(2), h2:nth-of-type(7) { break-before: page; }      /* Data quality and Limits start on a new page */
+h3 { font-size: 11pt; font-weight: 600; margin: 5mm 0 1.5mm; break-after: avoid; }
+p, ul, ol { margin: 0 0 2.5mm; }
+ul, ol { padding-left: 5mm; }
+li { margin-bottom: 1mm; }
+strong { font-weight: 600; }
+p, li { text-wrap: pretty; }
+table { break-inside: avoid; width: 100%; border-collapse: collapse; margin: 2mm 0 4mm; font-size: 8.8pt; line-height: 1.4; font-variant-numeric: tabular-nums; }
+th { font-weight: 600; text-align: left; vertical-align: bottom; border-bottom: 1pt solid #1d2230; padding: 1.4mm 2mm; }
+td { border-bottom: 0.5pt solid #d8dbe3; padding: 1.4mm 2mm; vertical-align: top; }
+tr { break-inside: avoid; }
+thead { display: table-header-group; }
+td[style*="right"], td:first-child { white-space: nowrap; }
+img { width: 100%; margin: 1mm 0 2mm; break-inside: avoid; }
+blockquote { margin: 3mm 0 4mm; padding: 3mm 4mm; background: #fbf3ea; border-radius: 2mm; }
+blockquote p:last-child { margin: 0; }
+code { font: 8.8pt "JetBrains Mono", Consolas, monospace; }
+a { color: #3d50c4; }

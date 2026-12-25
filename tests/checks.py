@@ -13,7 +13,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 ROOT = Path(__file__).parents[1]
-sys.path.insert(0, str(ROOT / "app"))
+sys.path[:0] = [str(ROOT / "app"), str(ROOT)]
 import metrics as m
 
 db = duckdb.connect(str(ROOT / "zippto.duckdb"), read_only=True)
@@ -60,8 +60,8 @@ check("UTC fix makes the hours line up", gap_after < 0.5 < gap_before,
 
 fig, axes = plt.subplots(1, 2, figsize=(10, 3.4), sharey=True)
 for ax, fixed, name in [(axes[0], before, "Before the fix"), (axes[1], after, "After the fix")]:
-    ax.plot(app_rows.reindex(range(24), fill_value=0), color="#1f6fb5", label="App rows (always India time)")
-    ax.plot(fixed.reindex(range(24), fill_value=0), color="#b87503", label="Old POS rows (stored in UTC)")
+    ax.plot(app_rows.reindex(range(24), fill_value=0), color="#b3b9c6", lw=5, label="App rows (always India time)")
+    ax.plot(fixed.reindex(range(24), fill_value=0), color="#1d2230", lw=1.6, label="Old POS rows (stored in UTC)")
     ax.set(title=name, xlabel="Hour of the day", xticks=range(0, 24, 4), ylim=(0, 11))
     ax.spines[["top", "right"]].set_visible(False)
 axes[0].set_ylabel("% of orders")
@@ -129,6 +129,37 @@ lift = m.weekly_lift(orders, users)
 weekly_text = ", ".join(f"{x:+.1f}" for x in lift.lift)
 check("Weekly free-delivery lift matches docs/check_numbers.md",
       weekly_text in (ROOT / "docs" / "check_numbers.md").read_text(), weekly_text)
+
+# ---------- 4. Report and forecast ----------
+print("\nREPORT")
+import make_report as report
+docs, results = ROOT / "docs", ROOT / "docs" / "results"
+numbers = json.loads((results / "numbers.json").read_text())
+known = re.sub("[₹+,]", "", answers + (docs / "check_numbers.md").read_text())
+check("Report text = template filled with the saved numbers",
+      report.fill(docs / "report_template.md", numbers) == (docs / "report.md").read_text())
+
+
+def all_known(name):
+    """Every number in this part of the report must already be in answers.md or check_numbers.md."""
+    text = re.sub("[₹+,]", "", re.sub(r"^\|[^|]*\|", "|", numbers[name], flags=re.M))        # the first column is only a label
+    values = re.findall(r"-?\d+\.?\d*", text)
+    strange = [v for v in values if not re.search(rf"(?<![\d.]){re.escape(v.lstrip('-'))}(?!\d|\.\d)", known)]
+    return not strange, f"{len(values)} numbers" + (f", not found: {strange}" if strange else "")
+
+
+for name in ["clean_orders", "duplicates", "exact_copies", "hidden_copies", "utc_wrong", "refunds_wrong", "night_margin",
+             "day_margin", "night_refund_margin", "night_full_refund_margin", "lift", "lift_low", "lift_high",
+             "margin_drop", "total_margin_drop", "day_orders_table"]:
+    good, detail = all_known(name)
+    check(f"Report number is in the checked list: {name}", good, numbers[name] if len(numbers[name]) < 20 else detail)
+
+forecast = report.pd.read_csv(results / "forecast.csv", parse_dates=["night"])
+test = report.pd.read_csv(results / "forecast_test.csv", index_col="name").value
+check("Forecast covers the 28 nights after the last order", len(forecast) == 28
+      and (forecast.night.iloc[0] - report.pd.Timestamp(last).normalize()).days == 1 and forecast.night.is_unique)
+check("Forecast method beat 'same as last week' on the hidden weeks", float(test.miss_average) < float(test.miss_last_week),
+      f"missed by {float(test.miss_average):.1f} against {float(test.miss_last_week):.1f} orders a night")
 
 print(f"\n{len(failed)} failed" if failed else "\nAll checks passed")
 sys.exit(1 if failed else 0)
