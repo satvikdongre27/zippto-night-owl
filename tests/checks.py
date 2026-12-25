@@ -8,6 +8,7 @@ import re
 import sys
 from pathlib import Path
 import duckdb
+import numpy as np
 from pypdf import PdfReader
 import matplotlib
 matplotlib.use("Agg")
@@ -131,7 +132,37 @@ weekly_text = ", ".join(f"{x:+.1f}" for x in lift.lift)
 check("Weekly free-delivery lift matches docs/check_numbers.md",
       weekly_text in (ROOT / "docs" / "check_numbers.md").read_text(), weekly_text)
 
-# ---------- 4. Report and forecast ----------
+# ---------- 4. "Test the decision" panel ----------
+print("\nTEST THE DECISION")
+saved = json.loads((ROOT / "docs" / "results" / "numbers.json").read_text())
+
+
+def in_table(name, *columns):
+    """Every city's row in this report table must hold the numbers the panel works out."""
+    plain = re.sub("[₹,+]", "", saved[name])
+    return all(f"| {place} |" in plain and all(f" {column[place]} " in plain.split(f"| {place} |")[1].split("\n")[0] + " " for column in columns)
+               for place in columns[0].index)
+
+
+two = "{:.2f}".format
+now = m.try_decision(orders, cost, users)
+check("Panel with every switch off = today's night margin", np.allclose(now.margin_per_order.sort_values(), worst.sort_values()),
+      ", ".join(now.margin_per_order.map(two)))
+ended = m.try_decision(orders, cost, users, end_free=True)
+check("Panel without free delivery = report table", in_table("what_if_table", ended.margin_per_order.map(two), ended.total.map("{:.0f}".format)),
+      ", ".join(ended.margin_per_order.map(two)))
+final = m.try_decision(orders, cost, users, end_free=True, charge_fee=True, stop_losing=True)
+check("Panel with the fee = report table", in_table("late_fee_table", final.margin_per_order.map(two)[m.FEE_CITIES]),
+      ", ".join(final.margin_per_order.map(two)[m.FEE_CITIES]))
+check("Orders needed in the panel, rounded up = pass marks in the memo",
+      all(np.ceil(final.needed[place]) == float(saved[f"pass_{place.lower()}"]) for place in ["Mumbai", "Gurugram", "Hyderabad"]))
+check("Panel stops only the cities the memo expects to fail", list(final.index[final.stopped]) == ["Gurugram", "Hyderabad"])
+limit = float(saved["late_fee_limit"].strip("%")) / 100
+fee_total = lambda lost: m.try_decision(orders, cost, users, True, True, lost).total[m.FEE_CITIES].sum()
+check("The fee stops paying at about the limit in the memo", fee_total(limit - 0.01) > ended.total[m.FEE_CITIES].sum() > fee_total(limit + 0.01),
+      saved["late_fee_limit"])
+
+# ---------- 5. Report and forecast ----------
 print("\nREPORT")
 import make_report as report
 docs, results = ROOT / "docs", ROOT / "docs" / "results"

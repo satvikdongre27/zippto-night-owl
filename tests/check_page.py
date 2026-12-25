@@ -6,6 +6,7 @@ and tests/checks.py proves that app/metrics.py matches docs/answers.md.
 It refreshes the page about 65 times, which takes a minute. To save time, run the
 two halves in two terminals: add the word filters, or the word drill, at the end.
 """
+import itertools
 import sys
 from pathlib import Path
 from streamlit.testing.v1 import AppTest
@@ -92,6 +93,21 @@ for name in sorted(orders.city.unique()) if part != "filters" else []:
         shops_opened += 1
 if part != "filters":
     check("Drill-down opens every city and every store", good, f"{shops_opened} stores opened")
+
+good, choices = True, 0
+for end_free, charge_fee, stop_losing in itertools.product([True, False], repeat=3) if part != "filters" else []:
+    for name, value in [("end_free", end_free), ("charge_fee", charge_fee), ("stop_losing", stop_losing)]:
+        page.toggle(key=name).set_value(value)
+    page.run()
+    if charge_fee:                                    # the slider only works while the fee is on
+        page.slider(key="lost").set_value(20).run()
+    t = m.try_decision(orders, cost, users, end_free, charge_fee, 0.2 if charge_fee else 0, stop_losing)
+    text = " ".join(block.proto.body for block in page.get("html") if "choices" in block.proto.body or "With these" in block.proto.body)
+    numbers = [m.short_rupees(abs(t.total[~t.stopped].sum())), *t.margin_per_order.map(m.rupees)]
+    good = good and not page.exception and all(x in text for x in numbers) and text.count(">Stopped<") == t.stopped.sum()
+    choices += 1
+if part != "filters":
+    check("Test the decision shows the right numbers", good, f"{choices} mixes of switches tried")
 
 page.selectbox(key="band").set_value(m.BANDS[0])
 page.selectbox(key="week").set_value(week_list[2]).run()

@@ -23,6 +23,7 @@ def load():
 
 
 orders, cost, users = load()
+all_cost = cost                                       # kept whole, because one filter below leaves store cost out
 
 
 # ---------- 1. Small helpers ----------
@@ -132,7 +133,7 @@ for name, row in night_city.iterrows():
 st.html(f"""
 <section class="hero">
   <div class="mast"><strong>Zippto Night Owl</strong><span>{launch} to {day_label(last_day)} {last_day.year}</span>
-    <nav aria-label="Project files"><a href="{REPO}/blob/main/docs/cfo_memo.pdf" target="_blank">CFO memo</a>
+    <nav aria-label="Go to"><a href="#decision">Test the decision</a><a href="{REPO}/blob/main/docs/cfo_memo.pdf" target="_blank">CFO memo</a>
     <a href="{REPO}/blob/main/docs/report.pdf" target="_blank">Report</a><a href="{REPO}" target="_blank">Code</a></nav></div>
   <div class="hero-grid">
     <div>
@@ -278,7 +279,50 @@ with right.container(key="panel_lift", height="stretch"):
                "Only the city filter changes this chart.")
 
 
-# ---------- 6. Drill-down: city, then store, then hour ----------
+# ---------- 6. Test the decision (the filters do not change this part) ----------
+def makes_or_loses(total):
+    """For example: lose ₹6.32 lakh."""
+    return f"{'lose' if total < 0 else 'make'} {m.short_rupees(abs(total))}"
+
+
+with st.container(key="panel_decision"):
+    st.subheader("Test the decision", anchor="decision")
+    answer = st.empty()                               # filled in below, once we know the switches
+    switches, results = st.columns([2, 3], gap="large")
+    with switches:
+        end_free = st.toggle("End free delivery for everyone", value=True, key="end_free")
+        charge_fee = st.toggle(f"Charge a ₹{m.LATE_FEE} late night fee", value=True, key="charge_fee")
+        st.caption(f"Only from 2 am to 4 am, and only in {' and '.join(m.FEE_CITIES)}.")
+        lost = st.slider("Late orders lost because of the fee", 0, 30, 0, format="%d%%", disabled=not charge_fee, key="lost",
+                         help="Nobody knows this number yet, because Zippto has never tested the fee. 0% is the best case.")
+        stop_losing = st.toggle("Stop nights where a city still loses", value=True, key="stop_losing")
+
+    today = m.try_decision(orders, all_cost, users)
+    after = m.try_decision(orders, all_cost, users, end_free, charge_fee, lost / 100, stop_losing)
+    answer.html(f"<p class='finding'>With these choices, night delivery would <strong>{makes_or_loses(after.total[~after.stopped].sum())}"
+                f"</strong> over {len(night_weeks)} weeks. Today it {makes_or_loses(today.total.sum()).replace(" ", "s ", 1)}.</p>")
+
+    widest = 1.05 * max(after.per_store.max(), after.needed.max())
+    rows = ""
+    for name in city_order:
+        row = after.loc[name]
+        state = "Stopped" if row.stopped else "Loses" if row.total < 0 else "Makes"
+        rows += (f"<li><span>{name}<small>{row.per_store:.1f} orders per store a night, needs {row.needed:.1f}</small></span>"
+                 f"<div class='bar'><i style='width: {100 * row.per_store / widest:.1f}%'></i>"
+                 f"<u style='left: {100 * row.needed / widest:.1f}%'></u></div>"
+                 f"<span class='step'><small>Today</small>{m.rupees(today.margin_per_order[name])}</span>"
+                 f"<span class='step'><small>{'If kept' if row.stopped else 'After'}</small>{m.rupees(row.margin_per_order)}</span>"
+                 f"<em class='{state.lower()}'>{state}</em></li>")
+    with results:
+        st.html(f"<ul class='choices'>{rows}</ul>")
+        st.caption("Amounts are margin per night order. The bar is orders per store each night. "
+                   "The white line is what a store needs to cover its night cost.")
+    st.caption("This is an estimate. It assumes every user would order like the control group once free delivery ends, "
+               "and that closing a city saves its full store cost. It leaves out the cost of the trials and of a free "
+               "first order for new customers. The filters above do not change it.")
+
+
+# ---------- 7. Drill-down: city, then store, then hour ----------
 with st.container(key="panel_drill"):
     st.subheader("Drill down: city, then store, then hour", anchor=False)
     pick_city, pick_store = st.columns([2, 3])
@@ -305,7 +349,7 @@ with st.container(key="panel_drill"):
                   f"Bar chart: {MARGIN}, by hour in store {store}.", height=76 + 56 * len(stores))
 
 
-# ---------- 7. The same numbers as tables ----------
+# ---------- 8. The same numbers as tables ----------
 def table(data, first_column):
     """Show a summary as a plain table with readable headings."""
     t = data.reset_index()

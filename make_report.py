@@ -27,12 +27,10 @@ ROOT = Path(__file__).parent
 DOCS, RESULTS, CHARTS = ROOT / "docs", ROOT / "docs" / "results", ROOT / "docs" / "charts"
 sys.path.insert(0, str(ROOT / "app"))
 import metrics as m
-from metrics import commas, rupees
+from metrics import FEE_CITIES, LATE_FEE, commas, rupees
 
 NIGHT, DAY, GREY = "#cc6f14", "#5b6fe0", "#6b7180"          # amber = night, blue = day (darker than on the dark dashboard)
 CITIES = ["Bengaluru", "Mumbai", "Gurugram", "Hyderabad"]
-LATE_FEE = 9                    # late night handling fee, rupees per order from 2 am to 4 am. A choice in the decision, not a result.
-FEE_CITIES = ["Bengaluru", "Mumbai"]      # the decision charges it only here
 REPO = "https://github.com/satvikdongre27/zippto-night-owl/blob/main/docs"
 
 

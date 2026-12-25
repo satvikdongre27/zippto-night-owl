@@ -9,6 +9,9 @@ import pandas as pd
 
 CLEAN = Path(__file__).parents[1] / "data" / "clean"
 NIGHT_HOURS = [0, 1, 2, 3]
+LATE_HOURS = [2, 3]                                   # 2 am to 4 am
+LATE_FEE = 9                                          # late night handling fee in rupees. A choice in the decision, not a result.
+FEE_CITIES = ["Bengaluru", "Mumbai"]                  # the decision charges it only here
 BANDS = ["12 am to 4 am (night)", "4 am to 8 am", "8 am to 12 pm",
          "12 pm to 4 pm", "4 pm to 8 pm", "8 pm to 12 am"]
 
@@ -105,6 +108,36 @@ def weekly_lift(orders, users, city=None):
         "low": 100 * (ratio - 1 - 1.96 * ratio_error),
         "high": 100 * (ratio - 1 + 1.96 * ratio_error),
     })
+
+
+def try_decision(orders, cost, users, end_free=False, charge_fee=False, lost=0, stop_losing=False):
+    """What each city's nights would earn since launch if Zippto made these changes. An estimate, not a test.
+
+    end_free     every user orders like the control group in their city
+    charge_fee   add the late night handling fee in FEE_CITIES
+    lost         share of late orders that disappear because of the fee, from 0 to 1
+    stop_losing  close nights in a city that would still lose money
+    """
+    night, scale_up = orders[orders.is_night], 1
+    if end_free:
+        night = night[night.experiment_group == "control"]
+        group = users.groupby(["city", "experiment_group"]).size().unstack()
+        scale_up = group.sum(axis=1) / group.control                  # from the control users to every user in the city
+
+    pays_fee = night.order_hour.isin(LATE_HOURS) & night.city.isin(FEE_CITIES) & charge_fee
+    stays = 1 - lost * pays_fee                                       # 1 = the order still happens
+    earned = stays * (night.margin_before_store + LATE_FEE * pays_fee)
+
+    city = night.city.astype(str)
+    t = pd.DataFrame({"orders": stays.groupby(city).sum() * scale_up, "earned": earned.groupby(city).sum() * scale_up})
+    nights = cost.groupby(cost.city.astype(str)).store_cost.agg(["sum", "size"])
+    store_nights = nights["size"] / len(NIGHT_HOURS)
+    t["total"] = t.earned - nights["sum"]
+    t["margin_per_order"] = t.total / t.orders
+    t["per_store"] = t.orders / store_nights                          # orders per store per night
+    t["needed"] = nights["sum"] / store_nights / (t.earned / t.orders)      # store cost of a night / earned per order
+    t["stopped"] = stop_losing & (t.total < 0)
+    return t
 
 
 def commas(number):

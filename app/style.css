@@ -82,6 +82,22 @@ h3 { font-size: 1.375rem !important; font-weight: 500 !important; letter-spacing
 
 .st-key-panel_drill h3 { padding-bottom: 0.5rem !important; }
 
+/* Test the decision: one row for each city */
+.finding strong { color: var(--ink); font-weight: 600; }
+.choices { list-style: none; margin: 0; padding: 0 !important; }
+[data-testid="stCheckbox"] label[data-selected="true"] > div:first-of-type > div { background: var(--paper); }     /* dark dot = switched on */
+.choices li { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 5rem 5rem 4rem; align-items: center; gap: 1rem; margin: 0; padding: 0.75rem 0; border-top: 1px solid var(--line); }
+.choices li:first-child { border-top: 0; }
+.choices span { font-size: 1.0625rem; font-weight: 500; line-height: 1.35; color: var(--ink); }
+.choices small { display: block; font-size: 0.9375rem; font-weight: 400; color: var(--text); }
+.choices .step { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.choices em { font-style: normal; font-size: 0.9375rem; text-align: right; color: var(--ink); }
+.choices em.loses { color: var(--night-text); }
+.choices em.stopped { color: var(--text); }
+.bar { position: relative; height: 12px; border-radius: 4px; background: rgb(255 255 255 / 0.08); }
+.bar i { display: block; height: 100%; border-radius: 4px; background: var(--night); }
+.bar u { position: absolute; top: -5px; bottom: -5px; width: 2px; background: var(--ink); }
+
 .swipe { display: none; }
 
 /* Smaller screens */
@@ -91,10 +107,10 @@ h3 { font-size: 1.375rem !important; font-weight: 500 !important; letter-spacing
   .hero-grid { grid-template-columns: minmax(0, 1fr); min-height: 0; }
   /* one chart in each row, and the filters two by two, so no number or label is squeezed */
   [data-testid="stHorizontalBlock"] { flex-wrap: wrap; }
-  [data-testid="stColumn"]:has([class*="st-key-panel_"]), .st-key-panel_drill [data-testid="stColumn"] { min-width: 100%; }
+  [data-testid="stColumn"]:has([class*="st-key-panel_"]), .st-key-panel_drill [data-testid="stColumn"], .st-key-panel_decision [data-testid="stColumn"] { min-width: 100%; }
   [data-testid="stColumn"]:has([data-testid="stSelectbox"]) { min-width: calc(50% - 0.5rem); }
   /* bigger buttons for fingers */
-  [data-testid="stSelectbox"] [data-baseweb="select"] > div, [data-testid="stButtonGroup"] button, [data-testid="stButton"] button, [data-testid="stExpander"] summary { min-height: 44px !important; }
+  [data-testid="stSelectbox"] [data-baseweb="select"] > div, [data-testid="stButtonGroup"] button, [data-testid="stButton"] button, [data-testid="stExpander"] summary, [data-testid="stCheckbox"] label { min-height: 44px !important; }
   .mast nav a { padding: 0.75rem 0; }
 }
 @media (max-width: 720px) {
@@ -109,6 +125,9 @@ h3 { font-size: 1.375rem !important; font-weight: 500 !important; letter-spacing
   [class*="st-key-panel_"] { padding: 1.125rem; }
   [class*="st-key-wide_"] { overflow-x: auto; }       /* the hour charts stay wide, so their numbers never touch */
   [class*="st-key-wide_"] > * { min-width: 640px; }
+  .choices li { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.625rem; }
+  .choices li > span:first-child, .bar { grid-column: 1 / -1; }
+  .choices .step { text-align: left; }
   .swipe { display: block; margin: 0; font-size: 0.9375rem; color: var(--text); }
   .mast nav { margin-left: 0; width: 100%; }
   [data-testid="stColumn"]:has([data-testid="stSelectbox"]) { min-width: 100%; }
