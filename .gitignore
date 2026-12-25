@@ -1,0 +1,7 @@
+data/raw/
+*.duckdb
+.streamlit/secrets.toml
+__pycache__/
+.venv/
+*.zip
+.DS_Store
