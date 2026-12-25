@@ -9,10 +9,10 @@ Orders from 3 August 2026 to 22 November 2026. Night delivery (12 am to 4 am) st
 - **Why it loses.** A night order earns ₹48.71 after rider and packaging. But keeping a store open costs ₹2,300 a night, however few orders come in. A store needs about 47.2 orders a night to cover that. The average was 32.7.
 - **Where.** Bengaluru is close to break-even, losing ₹1.77 on each night order. Mumbai loses ₹9.41, Gurugram ₹50.65 and Hyderabad ₹52.14.
 - **When.** Only the first hour, 12 am to 1 am, makes money (+₹6.90 per order), if store cost is split evenly over the 4 hours. The last hour, 3 am to 4 am, is the weakest. It loses ₹124.64 per order.
-- **Free delivery.** It raised night orders by 14.9% (95% range 10.0% to 19.7%). The lift faded from 36.6% in the first week to 0.0% in the last. It also cut night margin by ₹12.48 per user, because Zippto gave up the delivery fee.
+- **Free delivery.** It raised night orders by 14.9% (95% range 10.0% to 19.7%). The lift faded from 36.6% in the first week to 0.0% in the last. It also cut night margin by ₹12.48 per user, because Zippto gave up the delivery fee. There is an early sign that it brings in new customers, but not other users.
 - **Next 4 weeks.** We expect about 508 night orders a night, or 31.7 per store. That is still below break-even.
 
-This report gives the facts. It does not make the decision.
+This report gives the facts. The decision is in the [CFO memo](cfo_memo.md).
 
 ### Words used in this report
 
@@ -96,6 +96,19 @@ Each store's nightly cost is split evenly over the 4 hours. That split is our ch
 
 Night orders look more punctual: 80.31% arrived on time, against 66.58% in the day. **These two numbers cannot be compared directly**, because the night promise is 15 minutes and the day promise is 10. Within 10 minutes, riders delivered 28.4% of night orders and 66.6% of day orders. So night delivery is slower, not faster.
 
+### Every hour band, by city
+
+| Hour band | Bengaluru | Mumbai | Gurugram | Hyderabad | All cities |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 12 am to 4 am (night) | −₹1.77 | −₹9.41 | −₹50.65 | −₹52.14 | −₹21.52 |
+| 4 am to 8 am | +₹100.88 | +₹96.56 | +₹95.82 | +₹99.90 | +₹98.44 |
+| 8 am to 12 pm | +₹97.19 | +₹97.80 | +₹98.52 | +₹96.47 | +₹97.48 |
+| 12 pm to 4 pm | +₹99.62 | +₹98.52 | +₹98.96 | +₹98.05 | +₹98.88 |
+| 4 pm to 8 pm | +₹96.97 | +₹97.32 | +₹98.29 | +₹97.89 | +₹97.48 |
+| 8 pm to 12 am | +₹94.44 | +₹95.52 | +₹95.43 | +₹95.72 | +₹95.17 |
+
+Final margin per order. Night is the only part of the day that loses money, in every city. Day orders carry no night store cost.
+
 ## 4. The 12 answers
 
 Each answer comes from a saved SQL query in `sql/questions` and was calculated again separately in Python. Both agree. The queries are in `docs/answers.md`.
@@ -143,7 +156,7 @@ Every row is per assigned user, except the two marked with a star.
 
 *\* Compares only people who chose to order at night. They are no longer two groups made by chance, so treat these rows as a description and not as proof.*
 
-- **Conversion did not clearly change** (+0.35 points). There is no clear sign that free delivery brought in new night customers.
+- **Conversion did not clearly change** (+0.35 points). Across all users, there is no clear sign that free delivery brought in new night customers.
 - **Frequency went up** (13.0%). People who already ordered at night ordered more often.
 - **Average order value did not clearly change.**
 - **Day orders did not clearly change**, so there is no sign that free delivery only moved day orders to the night.
@@ -183,6 +196,28 @@ This estimate assumes every user would behave like the control group in their ci
 
 On this estimate, only Bengaluru would make money, at ₹7.90 per night order. Mumbai would be close to break-even, and its range includes both a small profit and a small loss. The 95% range covers luck in who was in the control group. It does not cover habits changing after the offer ends.
 
+### Would a smaller offer work?
+
+**Free delivery above an order amount.** Zippto has not tested this, so we can only see what it would give away. Customers whose orders are already above the amount would get free delivery without changing anything.
+
+| Free delivery above | Night orders already above it | Fee given up per night order |
+| --- | ---: | ---: |
+| ₹300 | 78.4% | ₹19.61 |
+| ₹500 | 36.6% | ₹9.16 |
+| ₹700 | 13.7% | ₹3.43 |
+| ₹1,000 | 2.9% | ₹0.73 |
+
+To cover the ₹25.00 fee it gives up, Zippto needs a customer to add about ₹114 of goods to the order. This data cannot tell us if they would.
+
+**Free delivery for new customers only.** Here there is an early sign that it works. The table shows the share of users who ordered at night at least once.
+
+| Users | Free delivery | Control | Change | 95% range | p-value |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| New: no orders in the 8 weeks before launch | 22.1% | 19.5% | +2.6 points | +0.5 to +4.7 points | 0.015 |
+| Had ordered in those 8 weeks | 21.4% | 21.5% | 0.0 points | −0.9 to +0.8 points | 0.97 |
+
+More new customers ordered at night with free delivery. There was no clear change for the others. The gap between the two groups is unlikely to be luck alone (p = 0.023). Still, it is not proof, for three reasons. We looked at this split after seeing the main result. "New" only means no orders in the 8 weeks before launch, because the data does not go back further. And the test gave free delivery on every night order, not only the first one.
+
 ### What could make this result wrong
 
 - **Shared stores and riders.** Both groups use the same stores. Extra free orders could slow down control orders, which would make the lift look bigger than it is.
@@ -215,14 +250,25 @@ The average was closer, so we used it. 13 of the 14 hidden nights fell inside it
 
 ### Do night users order more in the day?
 
-No. Their day orders stayed about the same after night delivery started.
+No. Their day orders stayed about the same after night delivery started. This compares people who chose to order at night with people who did not, so it is not proof of cause.
 
 | Day orders per user | 8 weeks before launch | 8 weeks after launch |
 | --- | ---: | ---: |
 | Ordered at night at least once | 3.45 | 3.44 |
 | Never ordered at night | 3.40 | 3.44 |
 
-This compares people who chose to order at night with people who did not, so it is not proof of cause.
+### Would a ₹9 fee from 2 am to 4 am help?
+
+A little, if customers accept it. The table covers 8 weeks. It assumes free delivery has ended and nobody stops ordering.
+
+| City | Orders from 2 am to 4 am | Fee collected | Margin per night order without the fee | With the fee | Orders needed with the fee |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Bengaluru | 2,710 | ₹24,387 | +₹7.90 | +₹10.45 | 35.7 |
+| Mumbai | 2,266 | ₹20,393 | −₹0.74 | +₹1.74 | 35.7 |
+| Gurugram | 1,425 | ₹12,824 | −₹47.92 | −₹45.21 | 36.1 |
+| Hyderabad | 1,403 | ₹12,629 | −₹43.85 | −₹41.22 | 34.9 |
+
+**Zippto has never tested this fee.** A customer who stops ordering costs more than the fee brings in. If more than about 13% of orders between 2 am and 4 am disappear, the fee loses money.
 
 ## 7. Limits
 

@@ -9,10 +9,10 @@ Orders from {first_day} to {last_day}. Night delivery (12 am to 4 am) started on
 - **Why it loses.** A night order earns {night_before_store} after rider and packaging. But keeping a store open costs {store_cost_each} a night, however few orders come in. A store needs about {break_even} orders a night to cover that. The average was {per_store}.
 - **Where.** {best_city} is close to break-even, losing {best_city_loss} on each night order. Mumbai loses {mumbai_loss}, Gurugram {gurugram_loss} and Hyderabad {hyderabad_loss}.
 - **When.** Only the first hour, 12 am to 1 am, makes money ({best_hour_margin} per order), if store cost is split evenly over the 4 hours. The last hour, 3 am to 4 am, is the weakest. It loses {worst_hour_loss} per order.
-- **Free delivery.** It raised night orders by {lift} (95% range {lift_low} to {lift_high}). The lift faded from {week_1_lift} in the first week to {last_week_lift} in the last. It also cut night margin by {margin_drop} per user, because Zippto gave up the delivery fee.
+- **Free delivery.** It raised night orders by {lift} (95% range {lift_low} to {lift_high}). The lift faded from {week_1_lift} in the first week to {last_week_lift} in the last. It also cut night margin by {margin_drop} per user, because Zippto gave up the delivery fee. There is an early sign that it brings in new customers, but not other users.
 - **Next 4 weeks.** We expect about {forecast_night} night orders a night, or {forecast_per_store} per store. That is still below break-even.
 
-This report gives the facts. It does not make the decision.
+This report gives the facts. The decision is in the [CFO memo](cfo_memo.md).
 
 ### Words used in this report
 
@@ -67,6 +67,12 @@ Each store's nightly cost is split evenly over the 4 hours. That split is our ch
 
 Night orders look more punctual: {night_on_time} arrived on time, against {day_on_time} in the day. **These two numbers cannot be compared directly**, because the night promise is {night_promise} minutes and the day promise is {day_promise}. Within {day_promise} minutes, riders delivered {night_within_10} of night orders and {day_within_10} of day orders. So night delivery is slower, not faster.
 
+### Every hour band, by city
+
+{band_table}
+
+Final margin per order. Night is the only part of the day that loses money, in every city. Day orders carry no night store cost.
+
 ## 4. The 12 answers
 
 Each answer comes from a saved SQL query in `sql/questions` and was calculated again separately in Python. Both agree. The queries are in `docs/answers.md`.
@@ -95,7 +101,7 @@ Every row is per assigned user, except the two marked with a star.
 
 *\* Compares only people who chose to order at night. They are no longer two groups made by chance, so treat these rows as a description and not as proof.*
 
-- **Conversion did not clearly change** ({conversion_change}). There is no clear sign that free delivery brought in new night customers.
+- **Conversion did not clearly change** ({conversion_change}). Across all users, there is no clear sign that free delivery brought in new night customers.
 - **Frequency went up** ({frequency_lift}). People who already ordered at night ordered more often.
 - **Average order value did not clearly change.**
 - **Day orders did not clearly change**, so there is no sign that free delivery only moved day orders to the night.
@@ -121,6 +127,20 @@ This estimate assumes every user would behave like the control group in their ci
 {what_if_table}
 
 On this estimate, only {what_if_best_city} would make money, at {what_if_best_margin} per night order. Mumbai would be close to break-even, and its range includes both a small profit and a small loss. The 95% range covers luck in who was in the control group. It does not cover habits changing after the offer ends.
+
+### Would a smaller offer work?
+
+**Free delivery above an order amount.** Zippto has not tested this, so we can only see what it would give away. Customers whose orders are already above the amount would get free delivery without changing anything.
+
+{threshold_table}
+
+To cover the {fee} fee it gives up, Zippto needs a customer to add about {top_up} of goods to the order. This data cannot tell us if they would.
+
+**Free delivery for new customers only.** Here there is an early sign that it works. The table shows the share of users who ordered at night at least once.
+
+{new_table}
+
+More new customers ordered at night with free delivery. There was no clear change for the others. The gap between the two groups is unlikely to be luck alone (p = {new_gap_p}). Still, it is not proof, for three reasons. We looked at this split after seeing the main result. "New" only means no orders in the 8 weeks before launch, because the data does not go back further. And the test gave free delivery on every night order, not only the first one.
 
 ### What could make this result wrong
 
@@ -150,11 +170,17 @@ The average was closer, so we used it. {nights_inside} of the 14 hidden nights f
 
 ### Do night users order more in the day?
 
-No. Their day orders stayed about the same after night delivery started.
+No. Their day orders stayed about the same after night delivery started. This compares people who chose to order at night with people who did not, so it is not proof of cause.
 
 {day_orders_table}
 
-This compares people who chose to order at night with people who did not, so it is not proof of cause.
+### Would a {late_fee} fee from 2 am to 4 am help?
+
+A little, if customers accept it. The table covers {weeks_live} weeks. It assumes free delivery has ended and nobody stops ordering.
+
+{late_fee_table}
+
+**Zippto has never tested this fee.** A customer who stops ordering costs more than the fee brings in. If more than about {late_fee_limit} of orders between 2 am and 4 am disappear, the fee loses money.
 
 ## 7. Limits
 

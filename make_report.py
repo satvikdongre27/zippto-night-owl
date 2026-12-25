@@ -1,10 +1,10 @@
-"""Builds docs/report.md and docs/report.pdf. Run build.py first, then: python make_report.py
+"""Builds the report and the CFO memo (Markdown and PDF, in docs). Run build.py first, then: python make_report.py
 
 No number is typed by hand. The steps are:
   1. Work out every number and save it in docs/results/numbers.json
   2. Draw the charts into docs/charts
-  3. Fill the {blanks} in docs/report_template.md with those numbers
-  4. Turn the finished report into a PDF
+  3. Fill the {blanks} in docs/report_template.md and docs/memo_template.md with those numbers
+  4. Turn both into PDFs
 """
 import json
 import re
@@ -30,6 +30,8 @@ from metrics import commas, rupees
 
 NIGHT, DAY, GREY = "#cc6f14", "#5b6fe0", "#6b7180"          # amber = night, blue = day (darker than on the dark dashboard)
 CITIES = ["Bengaluru", "Mumbai", "Gurugram", "Hyderabad"]
+LATE_FEE = 9                    # rupees per order from 2 am to 4 am. A choice in the decision, not a result.
+REPO = "https://github.com/satvikdongre27/zippto-night-owl/blob/main/docs"
 
 
 # ---------- Small helpers for writing numbers ----------
@@ -45,6 +47,11 @@ def signed_rupees(value):
 
 def p_value(p):
     return "under 0.001" if p < 0.001 else f"{p:.3f}" if p < 0.1 else f"{p:.2f}"
+
+
+def about(amount):
+    """Estimates are rounded to the nearest thousand, so they do not look more exact than they are."""
+    return f"₹{commas(round(amount, -3))}"
 
 
 def table(headers, rows, text_columns=(0,)):
@@ -127,6 +134,8 @@ def margin_numbers(db):
     city["per_store"] = city.orders / store_nights
     city["needed"] = store_cost_each / (city.margin_before_store / city.orders)          # orders that pay for one store-night
     hour = m.summarise(night_orders, cost, ["order_hour"])
+    band_city = m.summarise(orders, cost, ["band", "city"]).margin_per_order.unstack("city")[CITIES]
+    band_city["All cities"] = m.summarise(orders, cost, ["band"]).margin_per_order
     hour_name = lambda h: f"{12 if h == 0 else h} am to {h + 1} am"
     lowest, highest = db.sql("select min(night_orders), max(night_orders) from store_nights").fetchall()[0]
 
@@ -146,6 +155,9 @@ def margin_numbers(db):
         "night_within_10": f"{100 * (night_orders.delivered_minutes <= quick).mean():.1f}%",
         "day_within_10": f"{100 * (orders[~orders.is_night].delivered_minutes <= quick).mean():.1f}%",
         "night_promise": night_orders.promised_minutes.max(), "day_promise": quick,
+        "band_table": table(["Hour band", *band_city.columns],
+                            [[band, *map(signed_rupees, band_city.loc[band])] for band in m.BANDS]),
+        "weak_cities_share": f"{100 * city.margin[['Gurugram', 'Hyderabad']].sum() / city.margin.sum():.0f}%",
         "ladder_table": table(["Per order, since launch", "Night", "Day"], ladder),
         "city_table": table(
             ["City", "Night orders", "Orders per store per night", "Orders needed to break even", "Margin per night order", "Total over the period"],
@@ -297,7 +309,8 @@ def what_if_numbers(db):
         left join order_margin o on o.customer_id = e.customer_id and o.is_night and o.since_launch
         group by e.customer_id, c.city, e.experiment_group""").df()
     stores = db.sql("select city, sum(store_cost) as cost, count(*) as store_nights from store_nights group by city").df().set_index("city")
-    rows, margins = [], {}
+    best_night = db.sql("select city, max(night_orders) as n from store_nights group by city").df().set_index("city").n
+    rows, plan = [], {}
     for city in CITIES:
         everyone = users[users.city == city]
         control = everyone[everyone.experiment_group == "control"]
@@ -306,13 +319,91 @@ def what_if_numbers(db):
         margin = control.earned - stores.cost[city] / len(everyone)
         per_order = margin.sum() / control.orders.sum()
         error = np.sqrt(len(control)) * (margin - per_order * control.orders).std() / control.orders.sum()
-        margins[city] = per_order
+        nightly_cost = stores.cost[city] / stores.store_nights[city]
+        plan[city] = {"per_store": orders / stores.store_nights[city], "margin": per_order, "total": per_order * orders,
+                      "low": per_order - 1.96 * error, "high": per_order + 1.96 * error,
+                      "earned": control.earned.sum() / control.orders.sum(), "nightly_cost": nightly_cost,
+                      "best_night": best_night[city]}
         rows.append([city, f"{orders / stores.store_nights[city]:.1f}", signed_rupees(per_order),
                      f"{signed_rupees(per_order - 1.96 * error)} to {signed_rupees(per_order + 1.96 * error)}",
                      f"{'-' if per_order < 0 else '+'}₹{commas(abs(per_order * orders))}"])
-    best = max(margins, key=margins.get)
+    plan = pd.DataFrame(plan).T
+    best = plan.margin.idxmax()
     return {"what_if_table": table(["City", "Orders per store per night", "Margin per night order", "95% range", "Total over 8 weeks"], rows),
-            "what_if_best_city": best, "what_if_best_margin": rupees(margins[best])}
+            "what_if_best_city": best, "what_if_best_margin": rupees(plan.margin[best])}, plan
+
+
+def offer_numbers(db):
+    """Would a smaller offer work? Tests two ideas: free delivery above an amount, and only for new customers."""
+    fee, share = db.sql("select max(delivery_fee), any_value(gross_margin_on_goods) from order_margin, cost where is_night").fetchall()[0]
+    baskets = db.sql("""select gmv from order_margin join experiment using (customer_id)
+                        where is_night and since_launch and experiment_group = 'control'""").df().gmv
+    rows = [[f"₹{commas(amount)}", f"{100 * (baskets >= amount).mean():.1f}%", rupees(fee * (baskets >= amount).mean())]
+            for amount in (300, 500, 700, 1000)]
+
+    # "New" means no orders in the 8 weeks before launch. The data starts then, so we cannot see older orders.
+    users = db.sql("""select e.experiment_group = 'free_delivery' as free, c.city,
+                             count(o.order_id) filter (not o.since_launch) = 0 as new,
+                             count(o.order_id) filter (o.since_launch and o.is_night) > 0 as ordered
+                      from experiment e join customers c using (customer_id) left join orders o using (customer_id)
+                      group by e.customer_id, e.experiment_group, c.city""").df()
+    users[["free", "new", "ordered"]] = users[["free", "new", "ordered"]].astype(int)
+    result, lines = {}, []
+    for key, name in [(1, "New: no orders in the 8 weeks before launch"), (0, "Had ordered in those 8 weeks")]:
+        model = smf.ols("ordered ~ free", users[users.new == key]).fit(cov_type="HC1")      # difference in shares, with a 95% range
+        low, high = 100 * model.conf_int().loc["free"]
+        control, change = 100 * model.params.Intercept, 100 * model.params.free
+        result[key] = (control, control + change, model.pvalues.free)
+        lines.append([name, f"{control + change:.1f}%", f"{control:.1f}%", signed(change, 1, " points"),
+                      f"{signed(low, 1, '')} to {signed(high, 1, ' points')}", p_value(model.pvalues.free)])
+    gap = smf.ols("ordered ~ free * new", users).fit(cov_type="HC1")                        # is the effect really different for new users?
+    control, free, p = result[1]
+    offer_users = users[(users.new == 1) & users.city.isin(["Bengaluru", "Mumbai"])]
+    return {
+        "fee": rupees(fee), "top_up": f"₹{fee / share:.0f}", "threshold_table": table(
+            ["Free delivery above", "Night orders already above it", "Fee given up per night order"], rows),
+        "new_table": table(["Users", "Free delivery", "Control", "Change", "95% range", "p-value"], lines),
+        "new_free": f"{free:.1f}%", "new_control": f"{control:.1f}%", "new_p": p_value(p), "new_gap_p": p_value(gap.pvalues["free:new"]),
+        "offer_cost": about(fee * len(offer_users) * free / 100),
+    }
+
+
+def late_fee_numbers(db, plan):
+    """What the new late night fee would bring in if nobody stops ordering, and how many lost orders would cancel it out."""
+    control = db.sql("""select c.city, o.order_hour in (2, 3) as late, o.margin_before_store as earned
+                        from order_margin o join experiment e using (customer_id) join customers c using (customer_id)
+                        where o.is_night and o.since_launch and e.experiment_group = 'control'""").df()
+    plan["fee_per_order"] = LATE_FEE * control.groupby("city").late.mean()                  # spread over all night orders
+    plan["orders"] = plan.total / plan.margin
+    plan["fee_total"] = plan.fee_per_order * plan.orders
+    plan["needed_with_fee"] = plan.nightly_cost / (plan.earned + plan.fee_per_order)
+    late_order_earns = control[control.late].earned.mean()
+    rows = [[city, commas(row.fee_total / LATE_FEE), f"₹{commas(row.fee_total)}", signed_rupees(row.margin),
+             signed_rupees(row.margin + row.fee_per_order), f"{row.needed_with_fee:.1f}"] for city, row in plan.loc[CITIES].iterrows()]
+    return {
+        "late_fee": f"₹{LATE_FEE}", "late_fee_kept_total": about(plan.fee_total[["Bengaluru", "Mumbai"]].sum()),
+        "late_fee_limit": f"{100 * LATE_FEE / (late_order_earns + LATE_FEE):.0f}%",
+        "mumbai_with_fee": rupees(plan.margin["Mumbai"] + plan.fee_per_order["Mumbai"]),
+        "late_fee_table": table(["City", "Orders from 2 am to 4 am", "Fee collected", "Margin per night order without the fee",
+                                 "With the fee", "Orders needed with the fee"], rows),
+    }
+
+
+def decision_numbers(plan, weeks_measured, trial_weeks=2):
+    """What the chosen decision needs and costs. `plan` is each city without free delivery for everyone."""
+    weak, kept = plan.loc[["Gurugram", "Hyderabad"]], plan.loc[["Bengaluru", "Mumbai"]]
+    trial_cost = -weak.total.sum() * trial_weeks / weeks_measured
+    growth = 100 * (weak.needed_with_fee / weak.per_store - 1)
+    pass_mark = np.ceil(plan.needed_with_fee).astype(int)
+    assert (weak.best_night < weak.needed_with_fee).all(), "The memo says no store ever reached its pass mark. That is no longer true."
+    return {
+        "trial_weeks": trial_weeks, "trial_cost": about(trial_cost), "kept_total": about(kept.total.sum()),
+        "first_8_weeks_loss": about(trial_cost - kept.total.sum()),
+        "pass_mumbai": pass_mark["Mumbai"], "pass_gurugram": pass_mark["Gurugram"], "pass_hyderabad": pass_mark["Hyderabad"],
+        "weak_per_store": f"{weak.per_store.mean():.0f}", "growth_needed": f"{growth.min():.0f}% to {growth.max():.0f}%",
+        "mumbai_loss_after": rupees(-plan.margin["Mumbai"]),
+        "mumbai_low": signed_rupees(plan.low["Mumbai"]), "mumbai_high": signed_rupees(plan.high["Mumbai"]),
+    }
 
 
 def bonus_numbers(db):
@@ -422,9 +513,10 @@ def make_pdf(source, style="report.css"):
     """Markdown -> web page -> PDF, using Chrome's own Print to PDF."""
     body = markdown.markdown(source.read_text(), extensions=["tables", "sane_lists"])
     body = body.replace("\u2212₹", "\u2212&#8288;₹")          # keeps the minus sign and the rupee sign on the same line
+    body = re.sub(r'href="(\w+)\.md"', rf'href="{REPO}/\1.pdf"', body)      # links in a PDF must be full web addresses
     page = source.with_suffix(".html")
-    page.write_text(f'<!doctype html><html lang="en"><meta charset="utf-8"><title>{source.stem}</title>'
-                    f'<link rel="stylesheet" href="{style}"><body>{body}</body></html>')
+    page.write_text(f'<!doctype html><html lang="en"><meta charset="utf-8"><title>{source.read_text().splitlines()[0].lstrip("# ")}</title>'
+                    f'<link rel="stylesheet" href="{style}"><body class="{source.stem}">{body}</body></html>')
     subprocess.run([find_browser(), "--headless", "--no-sandbox", "--disable-gpu", "--no-pdf-header-footer",
                     "--virtual-time-budget=8000", f"--print-to-pdf={source.with_suffix('.pdf')}", page.as_uri()],
                    check=True, capture_output=True)
@@ -436,7 +528,9 @@ def all_numbers():
     margin, city, hour = margin_numbers(db)
     experiment, weeks = experiment_numbers(db)
     bonus, forecast = bonus_numbers(db)
-    numbers = {**cleaning_numbers(db), **margin, **answer_numbers(db), **experiment, **what_if_numbers(db), **bonus}
+    what_if, plan = what_if_numbers(db)
+    numbers = {**cleaning_numbers(db), **margin, **answer_numbers(db), **experiment, **what_if, **offer_numbers(db),
+               **late_fee_numbers(db, plan), **decision_numbers(plan, margin["weeks_live"]), **bonus}
     return {name: str(value) for name, value in numbers.items()}, city, hour, weeks, forecast
 
 
@@ -448,6 +542,7 @@ if __name__ == "__main__":
     draw_margin(city, hour)
     draw_lift(weeks)
     draw_forecast(forecast)
-    (DOCS / "report.md").write_text(fill(DOCS / "report_template.md", numbers))
-    make_pdf(DOCS / "report.md")
-    print("Made docs/report.md and docs/report.pdf")
+    for name, template in [("report", "report_template.md"), ("cfo_memo", "memo_template.md")]:
+        (DOCS / f"{name}.md").write_text(fill(DOCS / template, numbers))
+        make_pdf(DOCS / f"{name}.md")
+        print(f"Made docs/{name}.md and docs/{name}.pdf")
