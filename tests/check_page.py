@@ -1,0 +1,101 @@
+"""Opens the real dashboard page and tries every filter option. Run: python tests/check_page.py
+
+Each number on the page must match the same number worked out by app/metrics.py,
+and tests/checks.py proves that app/metrics.py matches docs/answers.md.
+
+It refreshes the page about 65 times, which takes a minute. To save time, run the
+two halves in two terminals: add the word filters, or the word drill, at the end.
+"""
+import sys
+from pathlib import Path
+from streamlit.testing.v1 import AppTest
+
+ROOT = Path(__file__).parents[1]
+sys.path.insert(0, str(ROOT / "app"))
+import metrics as m
+
+failed = []
+part = sys.argv[1] if len(sys.argv) > 1 else "both"
+
+
+def check(name, passed, detail=""):
+    print("PASS" if passed else "FAIL", "|", name, "|", detail)
+    if not passed:
+        failed.append(name)
+
+
+# The numbers we expect with no filter: all cities, all hours, since launch
+orders, cost, users = m.load()
+launch_weeks = sorted(cost.week.unique())
+o = m.pick(orders, weeks=launch_weeks)
+total = m.summarise(o, cost, ["all"]).loc["All"]
+night, day = m.summarise(o, cost, ["time"]).loc[["Night", "Day"]].itertuples()
+hour = m.summarise(o, cost, ["order_hour"])
+
+page = AppTest.from_file(str(ROOT / "app" / "streamlit_app.py"), default_timeout=60).run()
+
+
+def page_text():
+    """The top row and the note under it. The title section is left out, because filters do not change it."""
+    return " ".join(block.proto.body for block in page.get("html") if "class='kpis'" in block.proto.body
+                    or "class='note'" in block.proto.body)
+
+
+def title_text():
+    return " ".join(block.proto.body for block in page.get("html") if 'class="hero"' in block.proto.body)
+
+
+def top_row(row):
+    """The six numbers as the page writes them."""
+    return [m.commas(row.orders), m.short_rupees(row.gmv), m.rupees(row.aov), m.rupees(row.margin_per_order),
+            f"{row.repeat_rate:.2f}%", f"{row.on_time:.2f}%"]
+
+
+check("Page opens without an error", not page.exception)
+for name, row in [("night", night), ("day", day), ("both", total)]:
+    check(f"Page with no filter shows the right {name} numbers", all(x in page_text() for x in top_row(row)), ", ".join(top_row(row)))
+title_numbers = [m.rupees(-night.margin_per_order), m.rupees(day.margin_per_order), m.rupees(hour.margin_per_order.min())]
+check("Title section shows the right numbers", all(x in title_text() for x in title_numbers), ", ".join(title_numbers))
+check("Page states both delivery promises", "night promise is 15 minutes and the day promise is 10" in page_text())
+
+group_code = {"Free delivery": "free_delivery", "Control (pays the fee)": "control"}
+week_list = page.selectbox(key="week").options
+for key in ["city", "band", "week", "group"] if part != "drill" else []:
+    default = page.selectbox(key=key).value
+    good = True
+    options = [x for x in page.selectbox(key=key).options if x != default]
+    for option in options:
+        page.selectbox(key=key).set_value(option).run()
+        weeks = launch_weeks
+        if key == "week":
+            position = week_list.index(option)          # 0 = since launch, 1 = all weeks, then one week each
+            weeks = None if position == 1 else [position - 1]
+        filters = dict(city=option if key == "city" else None, band=option if key == "band" else None, weeks=weeks)
+        rows = m.pick(orders, group=group_code.get(option), **filters)
+        costs = m.pick(cost, **filters)
+        if key == "group":                              # store cost is left out and the label must say so
+            costs = costs.head(0)
+            good = good and "Margin per order, before store cost" in page_text()
+        for _, row in m.summarise(rows, costs, ["time"]).iterrows():
+            good = good and all(x in page_text() for x in top_row(row))
+        good = good and not page.exception
+    page.selectbox(key=key).set_value(default).run()
+    check(f"Filter '{key}' shows the right numbers", good, f"{len(options)} options tried")
+
+good, shops_opened = True, 0
+for name in sorted(orders.city.unique()) if part != "filters" else []:
+    page.segmented_control(key="drill_city").set_value(name).run()
+    for shop in page.segmented_control(key="drill_store").options:
+        page.segmented_control(key="drill_store").set_value(shop).run()
+        good = good and not page.exception
+        shops_opened += 1
+if part != "filters":
+    check("Drill-down opens every city and every store", good, f"{shops_opened} stores opened")
+
+page.selectbox(key="band").set_value(m.BANDS[0])
+page.selectbox(key="week").set_value(week_list[2]).run()
+check("Night before launch shows a clear message, not an error",
+      not page.exception and "No orders match" in page.info[0].value)
+
+print(f"\n{len(failed)} failed" if failed else "\nAll checks passed")
+sys.exit(1 if failed else 0)

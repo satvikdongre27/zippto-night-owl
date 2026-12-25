@@ -1,0 +1,134 @@
+"""All the number checks from CLAUDE.md. Run build.py first, then: python tests/checks.py
+
+Prints PASS or FAIL for each check. Ends with an error if anything failed.
+The dashboard page itself is tested in tests/check_page.py.
+"""
+import json
+import re
+import sys
+from pathlib import Path
+import duckdb
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+
+ROOT = Path(__file__).parents[1]
+sys.path.insert(0, str(ROOT / "app"))
+import metrics as m
+
+db = duckdb.connect(str(ROOT / "zippto.duckdb"), read_only=True)
+failed = []
+
+
+def check(name, passed, detail=""):
+    print("PASS" if passed else "FAIL", "|", name, "|", detail)
+    if not passed:
+        failed.append(name)
+
+
+def one(sql):
+    """Run a query that returns a single number."""
+    return db.sql(sql).fetchall()[0][0]
+
+
+# ---------- 1. Cleaning ----------
+print("\nCLEANING")
+raw = one("select count(*) from raw")
+duplicates = raw - one("select count(*) from dedup")
+tests = one("select count(*) from dedup where is_test")
+refunds = one("select count(*) from dedup where not is_test and status = 'REFUNDED'")
+cancelled = one("select count(*) from dedup where not is_test and status = 'CANCELLED'")
+clean = one("select count(*) from orders")
+check("Raw rows minus all removals = clean rows", raw - duplicates - tests - refunds - cancelled == clean,
+      f"{raw} - {duplicates} - {tests} - {refunds} - {cancelled} = {clean}")
+check("One row per order_id", one("select count(distinct order_id) from orders") == clean)
+check("Joins did not change the row count", one("select count(*) from order_margin") == clean)
+check("Every refund found its original order", one("select count(*) from orders where refund_amount > 0") == refunds)
+first, last = db.sql("select min(placed_ist), max(placed_ist) from orders").fetchall()[0]
+check("All orders fall inside the 16 weeks", str(first) >= "2026-08-03" and str(last) < "2026-11-23", f"{first} to {last}")
+
+# The app rows were always in IST. After the fix, the UTC rows should follow the same daily pattern.
+share = """select hour({time}) as hour, 100.0 * count(*) / sum(count(*)) over () as pct
+           from orders o join raw r using (raw_row) where r.created_at {like} '%Z' group by 1 order by 1"""
+app_rows = db.sql(share.format(time="placed_ist", like="not like")).df().set_index("hour").pct
+before = db.sql(share.format(time="placed_ist - interval 330 minute", like="like")).df().set_index("hour").pct
+after = db.sql(share.format(time="placed_ist", like="like")).df().set_index("hour").pct
+gap_before = app_rows.sub(before, fill_value=0).abs().max()
+gap_after = app_rows.sub(after, fill_value=0).abs().max()
+check("UTC fix makes the hours line up", gap_after < 0.5 < gap_before,
+      f"biggest gap in any hour: {gap_before:.1f} points before, {gap_after:.1f} after")
+
+fig, axes = plt.subplots(1, 2, figsize=(10, 3.4), sharey=True)
+for ax, fixed, name in [(axes[0], before, "Before the fix"), (axes[1], after, "After the fix")]:
+    ax.plot(app_rows.reindex(range(24), fill_value=0), color="#1f6fb5", label="App rows (always India time)")
+    ax.plot(fixed.reindex(range(24), fill_value=0), color="#b87503", label="Old POS rows (stored in UTC)")
+    ax.set(title=name, xlabel="Hour of the day", xticks=range(0, 24, 4))
+    ax.spines[["top", "right"]].set_visible(False)
+axes[0].set_ylabel("% of orders")
+axes[0].legend(frameon=False, fontsize=8, loc="upper left")
+(ROOT / "docs" / "charts").mkdir(exist_ok=True)
+fig.savefig(ROOT / "docs" / "charts" / "utc_fix.png", dpi=200, bbox_inches="tight")
+
+# ---------- 2. Totals add up ----------
+print("\nTOTALS")
+orders, cost, users = m.load()
+launch_weeks = sorted(cost.week.unique())
+o, c = m.pick(orders, weeks=launch_weeks), m.pick(cost, weeks=launch_weeks)
+total = m.summarise(o, c, ["all"]).loc["All"]
+time = m.summarise(o, c, ["time"])
+city = m.summarise(o, c, ["city"])
+city_time = m.summarise(o, c, ["city", "time"])
+hour = m.summarise(o, c, ["order_hour"])
+store = m.summarise(o, c, ["store_id"])
+week = m.summarise(o, c, ["week"])
+for column in ["orders", "gmv", "refunds", "margin"]:
+    parts = {"night + day": time, "cities": city, "hours": hour, "stores": store, "weeks": week}
+    good = all(abs(table[column].sum() - total[column]) < 0.01 for table in parts.values())
+    check(f"{column}: night + day, cities, hours, stores and weeks each add up to the total", good, f"{total[column]:.2f}")
+
+sheet = json.loads((ROOT / "data" / "raw" / "cost_sheet.json").read_text())
+nights = one("select count(distinct order_date) from orders where since_launch")
+night_stores = one("select count(*) from stores where night_enabled")
+expected = nights * night_stores * sheet["night_store_cost_per_store_per_night_inr"]
+check("Night store cost = nights x stores x cost sheet", abs(total.store_cost - expected) < 0.01,
+      f"{nights} x {night_stores} x {sheet['night_store_cost_per_store_per_night_inr']:.0f} = {expected:.0f}")
+
+# Pretend one store had no orders for a whole week. Its cost must still be counted.
+one_store = o.store_id == "SBEN00"
+pretend = m.summarise(o[~(one_store & (o.week == launch_weeks[0]))], c, ["store_id"])
+check("Store cost still counts when a store has no orders", pretend.store_cost["SBEN00"] == store.store_cost["SBEN00"])
+
+# ---------- 3. Dashboard numbers match the answer table ----------
+print("\nDASHBOARD TOTALS MATCH docs/answers.md")
+answers = (ROOT / "docs" / "answers.md").read_text()
+
+
+def matches(question, name, *numbers):
+    """Each number must appear in that question's row of the answer table (commas ignored)."""
+    row = re.search(rf"^\| {question} \|.*$", answers, re.M).group().replace(",", "")
+    check(f"Q{question} {name}", all(number in row for number in numbers), ", ".join(numbers))
+
+
+night, day = time.loc["Night"], time.loc["Day"]
+matches(1, "delivered orders, all 16 weeks", str(len(orders)))
+matches(2, "net GMV by city", *[f"{name} ₹{value:.2f}" for name, value in city.net_gmv.items()])
+matches(3, "night share of orders", f"{100 * night.orders / total.orders:.2f}%", f"{night.orders:.0f} of {total.orders:.0f}")
+matches(4, "average order value", f"Night **₹{night.aov:.2f}", f"day **₹{day.aov:.2f}")
+matches(5, "on-time", f"Night **{night.on_time:.2f}%", f"day **{day.on_time:.2f}%")
+matches(6, "margin per order", f"Night **{m.rupees(night.margin_per_order)}", f"day **+{m.rupees(day.margin_per_order)}")
+worst = city_time.xs("Night", level="time").margin_per_order
+matches(7, "worst night city", f"**{worst.idxmin()} {m.rupees(worst.min())}", *[f"{x:.2f}" for x in worst.drop(worst.idxmin())])
+matches(8, "night repeat rate", f"{night.repeat_rate:.2f}%")
+matches(9, "refund rate", *[f"{name} **{100 * r.refunds / r.gmv:.2f}%" for name, r in [("Night", night), ("day", day)]])
+per_user = o[o.is_night].groupby("experiment_group").size() / users.experiment_group.value_counts()
+matches(10, "duplicate rows removed", str(duplicates))
+matches(11, "UTC rows", str(one("select count(*) from raw where created_at like '%Z'")))
+matches(12, "night orders per assigned user", f"{per_user.free_delivery:.4f}", f"{per_user.control:.4f}",
+        f"{100 * (per_user.free_delivery / per_user.control - 1):.2f}%")
+lift = m.weekly_lift(orders, users)
+weekly_text = ", ".join(f"{x:+.1f}" for x in lift.lift)
+check("Weekly free-delivery lift matches docs/check_numbers.md",
+      weekly_text in (ROOT / "docs" / "check_numbers.md").read_text(), weekly_text)
+
+print(f"\n{len(failed)} failed" if failed else "\nAll checks passed")
+sys.exit(1 if failed else 0)

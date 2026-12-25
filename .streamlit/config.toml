@@ -1,0 +1,22 @@
+# Look of the dashboard. Colours and fonts follow the "Dusk" theme from
+# the Hallmark design guide (github.com/Nutlope/hallmark, MIT licence).
+[theme]
+base = "dark"
+primaryColor = "#a0b0f4"
+backgroundColor = "#0e1017"
+secondaryBackgroundColor = "#151820"
+textColor = "#f4f1ed"
+borderColor = "#2a2e36"
+showWidgetBorder = true
+baseRadius = "10px"
+font = "'Wix Madefor Text':https://fonts.googleapis.com/css2?family=Wix+Madefor+Text:wght@400;500;600&display=swap, sans-serif"
+headingFont = "'Wix Madefor Display':https://fonts.googleapis.com/css2?family=Wix+Madefor+Display:wght@400;500;600&display=swap, sans-serif"
+
+[client]
+toolbarMode = "minimal"
+
+[server]
+enableStaticServing = true      # lets the page use the photo in app/static
+
+[browser]
+gatherUsageStats = false
