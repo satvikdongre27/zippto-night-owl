@@ -120,18 +120,26 @@ def verdict(time, value):
     return f"Each {time.lower()} order {'loses' if value < 0 else 'makes'} {m.rupees(abs(value))}."
 
 
-cells = [(name, row.margin_per_order, f"{m.commas(row.orders)} night orders") for name, row in night_city.iterrows()]
-cells.append((f"{hour_label(worst)} to {hour_label(worst + 1)}", night_hour[worst], "the weakest hour"))
-cells = "".join(f"<li><span>{name}</span><b>{m.rupees(value)}</b><small>{note}</small></li>" for name, value, note in cells)
+rows = ""
+for name, row in night_city.iterrows():
+    state = "Loses" if row.margin_per_order < 0 else "Makes"
+    rows += (f"<li><i>{name[0]}</i><span>{name}<small>{m.commas(row.orders)} night orders</small></span>"
+             f"<em class='{state.lower()}'>{state}</em><b>{m.rupees(row.margin_per_order)}</b></li>")
 
 st.html(f"""
 <section class="hero">
   <div class="mast"><strong>Zippto Night Owl</strong><span>{launch} to {day_label(last_day)} {last_day.year}</span></div>
-  <h1>{verdict("Night", margin.Night)}</h1>
-  <p>{verdict("Day", margin.Day)} Both are after rider, packaging and night store cost.</p>
-  <div class="strip">
-    <h2>What one night order makes or loses</h2>
-    <ul>{cells}</ul>
+  <div class="hero-grid">
+    <div>
+      <h1>{verdict("Night", margin.Night)}</h1>
+      <p>{verdict("Day", margin.Day)} Both are after rider, packaging and night store cost.</p>
+    </div>
+    <div class="card">
+      <h2>Margin per night order</h2>
+      <p>All {len(night_weeks)} weeks since launch</p>
+      <ul>{rows}</ul>
+      <div class="worst"><span>Weakest hour: {hour_label(worst)} to {hour_label(worst + 1)}</span><b>{m.rupees(night_hour[worst])}</b></div>
+    </div>
   </div>
 </section>""")
 
