@@ -9,7 +9,7 @@ Is Zippto's night delivery (12 am to 4 am) making money, and should it stay?
 | CFO memo (1 page) | [PDF](docs/cfo_memo.pdf) or [text](docs/cfo_memo.md) |
 | Full report | [PDF](docs/report.pdf) or [text](docs/report.md) |
 | The 12 answers with their queries | [docs/answers.md](docs/answers.md) |
-| Live dashboard | _link to be added_ |
+| Live dashboard | [zipptoo.streamlit.app](https://zipptoo.streamlit.app/) |
 | AI note | [docs/ai_log.md](docs/ai_log.md) |
 | How the cleaning and margin were built | [docs/method.md](docs/method.md) |
 
