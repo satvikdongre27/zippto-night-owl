@@ -11,6 +11,7 @@ import metrics as m
 COLOURS = {"Night": "#dd8330", "Day": "#7c8ef2"}      # amber = night, blue = day, on every chart
 INK, TEXT, LINE = "#f4f3f0", "#d3d5db", "rgba(255, 255, 255, 0.1)"
 CLEAR = "rgba(0, 0, 0, 0)"                            # see-through, so the photo shows behind the charts
+TIP = "%{customdata[0]}<extra></extra>"                # when you point at a bar, show only our own text
 REPO = "https://github.com/satvikdongre27/zippto-night-owl"
 
 st.set_page_config(page_title="Zippto Night Owl", layout="wide")
@@ -37,13 +38,17 @@ def hour_label(hour):
 
 
 def show(fig, alt, height=300):
-    """Give every chart the same clear look, then draw it. Screen readers read out the alt sentence."""
+    """Give every chart the same clear look, then draw it. Screen readers read out the alt sentence.
+
+    Zoom is off: the charts are small and complete, and one drag by mistake would hide most of the bars.
+    """
     fig.update_layout(
         height=height, margin=dict(l=4, r=4, t=8, b=4), bargap=0.3, barcornerradius=4,
         paper_bgcolor=CLEAR, plot_bgcolor=CLEAR,
         font=dict(family="Wix Madefor Text, sans-serif", size=15, color=TEXT),
         legend=dict(orientation="h", y=1.04, yanchor="bottom", x=0, title=None),
-        hoverlabel=dict(bgcolor="#14161a", bordercolor=LINE, font=dict(color=INK, size=14)))
+        hoverlabel=dict(bgcolor="#14161a", bordercolor=LINE, align="left", font=dict(color=INK, size=14)),
+        dragmode=False, xaxis_fixedrange=True, yaxis_fixedrange=True)
     fig.update_xaxes(gridcolor=LINE, zerolinecolor=TEXT, automargin=True, title=None,
                      ticks="outside", ticklen=6, tickcolor=CLEAR)      # a small gap above the labels
     fig.update_yaxes(gridcolor=LINE, zerolinecolor=TEXT, automargin=True, title=None)
@@ -63,15 +68,20 @@ def best_and_worst(table, say):
     return f"Night does best {say(night.idxmax()[0])} and worst {say(night.idxmin()[0])}."
 
 
+def margin_tip(place, row):
+    """The box that opens when you point at a bar. For example: Bengaluru, day / Margin per order: ₹96.98 / 48,679 orders."""
+    return f"{place}, {row.time.lower()}<br>{MARGIN}: {m.rupees(row.margin_per_order)}<br>{m.commas(row.orders)} orders"
+
+
 def margin_bars(table, name, order, alt):
     """Night and day margin per order, one pair of bars for each city or store. Every bar carries its number."""
     t = table.reset_index()
     t["label"] = t.margin_per_order.map(m.rupees)
+    t["tip"] = [margin_tip(row[name], row) for _, row in t.iterrows()]
     fig = px.bar(t, y=name, x="margin_per_order", color="time", text="label", barmode="group",
-                 color_discrete_map=COLOURS, hover_data={"label": False, "orders": ":,.0f"},
-                 category_orders={name: order, "time": ["Day", "Night"]},
-                 labels={"margin_per_order": MARGIN, name: "", "time": "", "orders": "Orders"})
-    fig.update_traces(textposition="outside", textfont_color=INK, cliponaxis=False)
+                 color_discrete_map=COLOURS, custom_data=["tip"],
+                 category_orders={name: order, "time": ["Day", "Night"]}, labels={"time": ""})
+    fig.update_traces(textposition="outside", textfont_color=INK, cliponaxis=False, hovertemplate=TIP)
     low, high = min(0, t.margin_per_order.min()), max(0, t.margin_per_order.max())
     space = 0.55 * (high - low)                       # room for the labels, on the left only if a bar goes left
     fig.update_xaxes(range=[low - space if low < 0 else 0, high + space], showgrid=False, showticklabels=False)
@@ -85,12 +95,13 @@ def hour_bars(table, name, alt, height=300):
     t = table.reset_index()
     t["hour"] = t.order_hour.map(hour_label)
     t["label"] = t.margin_per_order.map("{:.0f}".format).where((t.time == "Night") | (t.order_hour % 6 == 0), "")
+    t["tip"] = [margin_tip(row.hour, row) for _, row in t.iterrows()]
     fig = px.bar(t, x="hour", y="margin_per_order", color="time", text="label",
-                 color_discrete_map=COLOURS, hover_data={"label": False, "orders": ":,.0f"},
+                 color_discrete_map=COLOURS, custom_data=["tip"],
                  category_orders={"hour": [hour_label(h) for h in range(24)], "time": ["Night", "Day"]},
-                 labels={"margin_per_order": MARGIN, "hour": "Hour", "time": "", "orders": "Orders"})
+                 labels={"time": ""})
     fig.update_traces(textposition="outside", textfont=dict(color=INK, size=14), cliponaxis=False,
-                      constraintext="none")
+                      constraintext="none", hovertemplate=TIP)
     low, high = min(0, t.margin_per_order.min()), max(0, t.margin_per_order.max())
     space = 0.12 * (high - low)                       # room for the labels at both ends
     fig.update_xaxes(showgrid=False, dtick=6, tickangle=0)            # write every sixth hour
@@ -242,11 +253,11 @@ with left.container(key="panel_week", height="stretch"):
     weekly = m.summarise(m.pick(orders, city, band, None, group), cost.head(0), ["week", "time"])
     t = weekly.reset_index()
     t["starts"] = t.week.map(week_start).map(day_label)
-    t["Week"] = t.week.map(week_name)
+    t["tip"] = [f"{week_name[row.week]}<br>{m.commas(row.orders)} {row.time.lower()} orders" for _, row in t.iterrows()]
     fig = px.bar(t, x="starts", y="orders", color="time", color_discrete_map=COLOURS,
                  category_orders={"starts": [day_label(d) for d in week_start], "time": ["Day", "Night"]},
-                 hover_data={"starts": False, "Week": True, "orders": ":,.0f"},
-                 labels={"starts": "Week starting", "orders": "Orders", "time": ""})
+                 custom_data=["tip"], labels={"time": ""})
+    fig.update_traces(hovertemplate=TIP)
     # Weeks outside the filter are faded, not hidden.
     for bars in fig.data:
         shown = t[t.time == bars.name].week.isin(weeks)
@@ -262,12 +273,11 @@ with right.container(key="panel_lift", height="stretch"):
     lift["starts"] = lift.week.map(week_start).map(day_label)
     lift["label"] = lift.lift.map("{:+.1f}%".format).replace("-0.0%", "0.0%")
     lift["95% range"] = lift.low.map("{:+.1f}%".format) + " to " + lift.high.map("{:+.1f}%".format)
+    lift["tip"] = lift.week.map(week_name) + "<br>" + lift.label + " night orders<br>95% range: " + lift["95% range"]
     first, last = lift.label.iloc[0], lift.label.iloc[-1]
     finding(f"{first} in the first week, {last} in the last week.")
-    fig = px.line(lift, x="starts", y="lift", markers=True,
-                  hover_data={"lift": False, "label": True, "95% range": True},
-                  labels={"starts": "Week starting", "label": "Extra night orders"})
-    fig.update_traces(line=dict(color=COLOURS["Night"], width=3), marker_size=9)
+    fig = px.line(lift, x="starts", y="lift", markers=True, custom_data=["tip"])
+    fig.update_traces(line=dict(color=COLOURS["Night"], width=3), marker_size=9, hovertemplate=TIP)
     # The soft band is the 95% range: draw its top edge, then fill down to its bottom edge.
     edge = dict(x=lift.starts, mode="lines", line_width=0, hoverinfo="skip", showlegend=False)
     fig.add_scatter(y=lift.high, **edge)

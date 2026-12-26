@@ -30,3 +30,10 @@
 - **Why it happened:** the report script read a gap that was already rounded, then rounded it again.
 - **Fix:** the script now subtracts the two group averages. The first version of this fix changed another number, the gap in average night order value, from ₹0.99 to ₹1.00. The same comparison caught that, and it was corrected too.
 - **Effect:** ₹0.01 on each number. No conclusion changed.
+
+### 3. The dashboard charts could get stuck
+
+- **What the AI said:** the dashboard was tested and ready.
+- **How it was caught:** a screen recording showed that dragging on a chart zoomed into one bar, with no way back. The AI had hidden the reset button but left zoom on. A later test found that this also blocked swiping on phones.
+- **Fix:** zoom is now off on all 6 charts, and `tests/check_page.py` checks for it.
+- **Effect:** no number changed.

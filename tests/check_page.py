@@ -7,6 +7,7 @@ It refreshes the page about 65 times, which takes a minute. To save time, run th
 two halves in two terminals: add the word filters, or the word drill, at the end.
 """
 import itertools
+import json
 import sys
 from pathlib import Path
 from streamlit.testing.v1 import AppTest
@@ -53,6 +54,9 @@ def top_row(row):
 
 
 check("Page opens without an error", not page.exception)
+charts = [json.loads(chart.proto.spec)["layout"] for chart in page.get("plotly_chart")]
+check("No chart can be zoomed by mistake", len(charts) == 6 and all(
+      chart["xaxis"]["fixedrange"] and chart["yaxis"]["fixedrange"] for chart in charts), f"{len(charts)} charts")
 for name, row in [("night", night), ("day", day), ("both", total)]:
     check(f"Page with no filter shows the right {name} numbers", all(x in page_text() for x in top_row(row)), ", ".join(top_row(row)))
 title_numbers = [m.rupees(-night.margin_per_order), m.rupees(day.margin_per_order), m.rupees(hour.margin_per_order.min())]
