@@ -14,6 +14,11 @@ Is Zippto's night delivery (12 am to 4 am) making money, and should it stay?
 | AI note | [docs/ai_log.md](docs/ai_log.md) |
 | How the cleaning and margin were built | [docs/method.md](docs/method.md) |
 
+## Who did what
+
+- **Satvik Dongre:** made the final decision on night delivery, including the ₹9 late night fee, the city trials and the first-order offer. Chose the dashboard's look, and found and reported the chart zoom fault.
+- **Claude Code (AI):** wrote most of the code and the first drafts. See the [AI note](docs/ai_log.md).
+
 ## Run it yourself
 
 1. Put the dataset files in `data/raw/`. They are not on GitHub.
